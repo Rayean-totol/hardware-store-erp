@@ -13,3 +13,4 @@ TestResults/
 *.key
 *private*.pem
 backend/licensing-keys/*.pem
+backend/src/SmartBusinessHub.Api/wwwroot/
