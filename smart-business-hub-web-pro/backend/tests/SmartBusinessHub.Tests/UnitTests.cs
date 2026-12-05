@@ -180,3 +180,29 @@ public class MigrationSafetyTests
         }
     }
 }
+
+public class ProvisionerTests
+{
+    [Fact]
+    public void FreePort_skips_a_port_that_is_in_use()
+    {
+        var busy = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Any, 0);
+        busy.Start();
+        try
+        {
+            var port = ((System.Net.IPEndPoint)busy.LocalEndpoint).Port;
+            var chosen = SmartBusinessHub.Api.Provisioner.FreePort(port);
+            Assert.NotEqual(port, chosen);
+            Assert.InRange(chosen, port + 1, port + 99);
+        }
+        finally { busy.Stop(); }
+    }
+
+    [Fact]
+    public void FreePort_honours_the_excluded_port()
+    {
+        var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        probe.Start(); var free = ((System.Net.IPEndPoint)probe.LocalEndpoint).Port; probe.Stop();
+        Assert.NotEqual(free, SmartBusinessHub.Api.Provisioner.FreePort(free, exclude: free));
+    }
+}

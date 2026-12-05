@@ -1,0 +1,51 @@
+SMART BUSINESS HUB WEB PRO: SETUP NOTICES
+=========================================
+
+Use of Smart Business Hub Web Pro requires a valid license issued for product SBH-001 by
+Smart License Manager Pro. The license terms are provided with your license.
+
+WHAT THIS SETUP DOES
+- Installs the program to the folder you choose (default: C:\Program Files\Smart Business Hub Web Pro).
+- Stores business data in C:\ProgramData\SmartBusinessHubWebPro (database, backups, uploads, license).
+  This folder is restricted to SYSTEM and Administrators.
+- Installs a PRIVATE PostgreSQL database server used only by this program (Windows service "SBHWebProDB",
+  listening on 127.0.0.1 only). Existing PostgreSQL installations and databases are not modified.
+- Installs the web server as the Windows service "SBHWebPro" (starts automatically).
+- If you enable LAN access, adds a Windows Firewall rule for the web port on Private and Domain networks.
+- Upgrading keeps all data and settings. Uninstalling KEEPS the data folder.
+- Does not modify Smart Business Hub Desktop.
+
+E-INVOICING
+The printed QR code contains the ZATCA phase-1 (simplified invoice) TLV fields. This product has NOT been
+certified by ZATCA and does not implement ZATCA phase-2 (FATOORA) integration. Check your obligations with ZATCA.
+
+THIRD-PARTY SOFTWARE INCLUDED
+- PostgreSQL 17: PostgreSQL License
+  Portions Copyright (c) 1996-2025, The PostgreSQL Global Development Group
+  Portions Copyright (c) 1994, The Regents of the University of California
+  Permission to use, copy, modify, and distribute this software and its documentation for any purpose,
+  without fee, and without a written agreement is hereby granted, provided that the above copyright notice
+  and this paragraph and the following two paragraphs appear in all copies.
+  IN NO EVENT SHALL THE UNIVERSITY OF CALIFORNIA BE LIABLE TO ANY PARTY FOR DIRECT, INDIRECT, SPECIAL,
+  INCIDENTAL, OR CONSEQUENTIAL DAMAGES, INCLUDING LOST PROFITS, ARISING OUT OF THE USE OF THIS SOFTWARE AND ITS
+  DOCUMENTATION, EVEN IF THE UNIVERSITY OF CALIFORNIA HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+  THE UNIVERSITY OF CALIFORNIA SPECIFICALLY DISCLAIMS ANY WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+  WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE. THE SOFTWARE PROVIDED HEREUNDER IS ON AN
+  "AS IS" BASIS, AND THE UNIVERSITY OF CALIFORNIA HAS NO OBLIGATIONS TO PROVIDE MAINTENANCE, SUPPORT, UPDATES,
+  ENHANCEMENTS, OR MODIFICATIONS.
+  Binaries are bundled with OpenSSL (Apache-2.0), ICU (Unicode License), zlib (zlib License), LZ4 (BSD-2-Clause),
+  Zstandard (BSD-3-Clause), libxml2/libxslt (MIT), libiconv/gettext runtime (LGPL), as distributed in the
+  official PostgreSQL Windows builds, repackaged by the embedded-postgres project (MIT, Copyright (c) 2022 Lei Nelissen).
+- .NET 8 runtime, ASP.NET Core, Windows Forms, Entity Framework Core: MIT, Copyright (c) .NET Foundation and Contributors
+- Npgsql and Npgsql.EntityFrameworkCore.PostgreSQL: PostgreSQL License, Copyright (c) 2002-2025 The Npgsql Development Team
+- EFCore.NamingConventions: Apache-2.0
+- Serilog, Serilog.AspNetCore, Serilog.Sinks.File: Apache-2.0
+- ClosedXML: MIT
+- QRCoder: MIT
+- React, React DOM, React Router: MIT
+- lucide-react: ISC
+- qrcode (node-qrcode): MIT
+- JsBarcode: MIT
+- Noto Sans, Noto Sans Arabic, Noto Sans Bengali fonts (@fontsource): SIL Open Font License 1.1
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, TO THE EXTENT PERMITTED BY LAW.

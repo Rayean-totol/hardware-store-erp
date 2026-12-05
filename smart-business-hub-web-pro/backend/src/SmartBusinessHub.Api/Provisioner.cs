@@ -1,5 +1,8 @@
 using System.Diagnostics;
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text.Json;
 using Npgsql;
 
@@ -29,9 +32,18 @@ public static class Provisioner
             if (File.Exists(configFile))
             {
                 Console.WriteLine("Existing configuration found; keeping it (upgrade). No database changes made.");
+                await WriteInstallerInfo(configDir, configFile);
                 return 0;
             }
+            // Fresh install: never collide with another program (for example an existing PostgreSQL on 5432/5544 or a web server).
+            var requestedPg = pgPort; var requestedApp = appPort;
+            pgPort = FreePort(pgPort); appPort = FreePort(appPort, exclude: pgPort);
+            if (pgPort != requestedPg) Console.WriteLine($"Port {requestedPg} is in use; the database will use port {pgPort}.");
+            if (appPort != requestedApp) Console.WriteLine($"Port {requestedApp} is in use; the web server will use port {appPort}.");
             var exe = OperatingSystem.IsWindows() ? ".exe" : "";
+            // Business data, uploads, the owner's locker, secrets and the database files: SYSTEM, Administrators and the installing
+            // user only. The installing user is kept because initdb/pg_ctl drop administrator rights (restricted token) on Windows.
+            if (OperatingSystem.IsWindows()) SecureDirectory(Directory.CreateDirectory(dataRoot).FullName);
             var superPw = Secret(); var appPw = Secret();
 
             if (!File.Exists(Path.Combine(pgData, "PG_VERSION")))
@@ -77,6 +89,7 @@ public static class Provisioner
             await File.WriteAllTextAsync(configFile, JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true }));
             // Superuser password kept for maintenance only (folder is restricted to Administrators/SYSTEM by the installer).
             await File.WriteAllTextAsync(Path.Combine(configDir, "postgres-superuser.txt"), superPw);
+            await WriteInstallerInfo(configDir, configFile);
             Console.WriteLine("Provisioning complete.");
             return 0;
         }
@@ -85,6 +98,52 @@ public static class Provisioner
             Console.Error.WriteLine("Provisioning failed: " + ex.Message);
             return 1;
         }
+    }
+
+    /// <summary>Plain INI summary read by the Windows installer (ports, LAN flag, service name). Contains no secrets.</summary>
+    private static async Task WriteInstallerInfo(string configDir, string configFile)
+    {
+        using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(configFile));
+        var r = doc.RootElement;
+        int Int(string a, string b, int d) => r.TryGetProperty(a, out var o) && o.TryGetProperty(b, out var v) && v.TryGetInt32(out var i) ? i : d;
+        var lan = r.TryGetProperty("Server", out var s) && s.TryGetProperty("LanEnabled", out var l) && l.ValueKind == JsonValueKind.True;
+        var svc = r.TryGetProperty("Database", out var dbo) && dbo.TryGetProperty("ServiceName", out var sn) ? sn.GetString() : "SBHWebProDB";
+        var pgData = r.TryGetProperty("Database", out var d2) && d2.TryGetProperty("PgData", out var pd) ? pd.GetString() : "";
+        var pgBin = r.TryGetProperty("Database", out var d3) && d3.TryGetProperty("PgBin", out var pb) ? pb.GetString() : "";
+        await File.WriteAllTextAsync(Path.Combine(configDir, "installer.ini"),
+            $"[server]\r\nport={Int("Server", "Port", 5080)}\r\nlan={(lan ? 1 : 0)}\r\n[database]\r\nport={Int("Database", "PgPort", 5544)}\r\nservice={svc}\r\npgdata={pgData}\r\npgbin={pgBin}\r\n");
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void SecureDirectory(string dir)
+    {
+        var sec = new DirectorySecurity();
+        sec.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        void Allow(IdentityReference id) => sec.AddAccessRule(new FileSystemAccessRule(id, FileSystemRights.FullControl,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        Allow(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null));
+        Allow(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null));
+        if (WindowsIdentity.GetCurrent().User is { } me) Allow(me);
+        new DirectoryInfo(dir).SetAccessControl(sec);
+    }
+
+    /// <summary>First free TCP port at or after <paramref name="start"/> (checked on all interfaces).</summary>
+    public static int FreePort(int start, int exclude = -1)
+    {
+        for (var p = start; p < start + 100 && p <= 65535; p++)
+        {
+            if (p == exclude) continue;
+            try
+            {
+                var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Any, p);
+                l.Start(); l.Stop();
+                var l2 = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, p);
+                l2.Start(); l2.Stop();
+                return p;
+            }
+            catch (System.Net.Sockets.SocketException) { /* in use */ }
+        }
+        throw new InvalidOperationException($"No free TCP port found between {start} and {start + 99}.");
     }
 
     private static string Secret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();

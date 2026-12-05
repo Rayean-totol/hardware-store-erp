@@ -58,7 +58,9 @@ public sealed class TestIssuer
 /// <summary>A real application instance on a real, freshly created PostgreSQL database.</summary>
 public sealed class TestApp : IAsyncDisposable
 {
-    public const string AdminCs = "Host=127.0.0.1;Port=5432;Username=sbh_test;Password=sbh_test_pw;Database=postgres;Pooling=false";
+    /// <summary>Test server (a role with CREATEDB). Override with SBH_TEST_PG, e.g. "Host=127.0.0.1;Port=5432;Username=u;Password=p".</summary>
+    public static readonly string BaseCs = Environment.GetEnvironmentVariable("SBH_TEST_PG") ?? "Host=127.0.0.1;Port=5432;Username=sbh_test;Password=sbh_test_pw";
+    public static readonly string AdminCs = BaseCs + ";Database=postgres;Pooling=false";
     public string DbName { get; }
     public string DataRoot { get; }
     public TestIssuer Issuer { get; }
@@ -79,7 +81,7 @@ public sealed class TestApp : IAsyncDisposable
         return app;
     }
 
-    public string ConnectionString => $"Host=127.0.0.1;Port=5432;Username=sbh_test;Password=sbh_test_pw;Database={DbName}";
+    public string ConnectionString => $"{BaseCs};Database={DbName}";
 
     private void Start()
     {

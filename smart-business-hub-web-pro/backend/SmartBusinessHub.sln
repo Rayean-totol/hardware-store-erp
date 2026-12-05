@@ -13,6 +13,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{A175CE6F
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SmartBusinessHub.Tests", "tests\SmartBusinessHub.Tests\SmartBusinessHub.Tests.csproj", "{7C850E6D-6507-4560-AADF-6943BC8A292D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SmartBusinessHub.Manager", "src\SmartBusinessHub.Manager\SmartBusinessHub.Manager.csproj", "{77A17F9C-6583-40EF-B408-6A2C4A92C126}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -34,10 +36,15 @@ Global
 		{7C850E6D-6507-4560-AADF-6943BC8A292D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{7C850E6D-6507-4560-AADF-6943BC8A292D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{7C850E6D-6507-4560-AADF-6943BC8A292D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{77A17F9C-6583-40EF-B408-6A2C4A92C126}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{77A17F9C-6583-40EF-B408-6A2C4A92C126}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{77A17F9C-6583-40EF-B408-6A2C4A92C126}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{77A17F9C-6583-40EF-B408-6A2C4A92C126}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{B30EB3BA-7A3A-4BB9-8CA3-C10FAE025B86} = {6B58D3C7-E478-49D8-AE90-A76CB97647CA}
 		{C3F619E8-50F7-431F-BF22-F47D1D819437} = {6B58D3C7-E478-49D8-AE90-A76CB97647CA}
 		{7C850E6D-6507-4560-AADF-6943BC8A292D} = {A175CE6F-98E4-4772-8488-A2DC26E9EA80}
+		{77A17F9C-6583-40EF-B408-6A2C4A92C126} = {6B58D3C7-E478-49D8-AE90-A76CB97647CA}
 	EndGlobalSection
 EndGlobal

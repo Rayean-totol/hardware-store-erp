@@ -22,6 +22,13 @@
     <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(SlmPublicKeyPath)' != ''">
+    <!-- Smart License Manager Pro PUBLIC verification key, embedded at build time:
+         dotnet publish -p:SlmPublicKeyPath=C:\path\publickey.pem
+         The private signing key is never part of this project or the installer. -->
+    <EmbeddedResource Include="$(SlmPublicKeyPath)" LogicalName="publickey.pem" Condition="Exists('$(SlmPublicKeyPath)')" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>

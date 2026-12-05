@@ -14,3 +14,5 @@ TestResults/
 *private*.pem
 backend/licensing-keys/*.pem
 backend/src/SmartBusinessHub.Api/wwwroot/
+installer/keys/
+installer/redist/
