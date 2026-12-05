@@ -1,0 +1,182 @@
+using System.Text.RegularExpressions;
+using SmartBusinessHub.Api.Services;
+using SmartBusinessHub.Licensing;
+using Xunit;
+
+namespace SmartBusinessHub.Tests;
+
+public class LicenseVerifierTests
+{
+    private readonly TestIssuer _issuer = new();
+    private readonly DateTimeOffset _now = new(2026, 12, 5, 10, 0, 0, TimeSpan.Zero);
+    private const string Inst = "AAAA-BBBB-CCCC-DDDD-EEEE-FFFF";
+    private LicenseVerifier V => new(_issuer.PublicPem);
+
+    [Fact]
+    public void Valid_envelope_license_is_accepted()
+    {
+        var r = V.Verify(_issuer.Envelope(TestIssuer.Claims(Inst, _now.AddDays(-1), _now.AddDays(30))), Inst, _now, null);
+        Assert.Equal(LicenseStatus.Valid, r.Status);
+        Assert.Equal(30, r.RemainingDays);
+        Assert.True(r.AllowsTransactions);
+    }
+
+    [Fact]
+    public void Valid_jws_and_der_signatures_are_accepted()
+    {
+        Assert.Equal(LicenseStatus.Valid, V.Verify(_issuer.Jws(TestIssuer.Claims(Inst, _now.AddDays(-1), null, type: "lifetime")), Inst, _now, null).Status);
+        Assert.Equal(LicenseStatus.Valid, V.Verify(_issuer.Envelope(TestIssuer.Claims(Inst, _now.AddDays(-1), _now.AddDays(5)), der: true), Inst, _now, null).Status);
+    }
+
+    [Fact]
+    public void Tampered_payload_is_rejected()
+    {
+        var lic = _issuer.Envelope(TestIssuer.Claims(Inst, _now.AddDays(-1), _now.AddDays(30)));
+        var doc = System.Text.Json.JsonDocument.Parse(lic).RootElement;
+        var payload = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(doc.GetProperty("payload").GetString()!)).Replace("\"yearly\"", "\"lifetime\"");
+        var forged = System.Text.Json.JsonSerializer.Serialize(new { alg = "ES256", payload = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(payload)), signature = doc.GetProperty("signature").GetString() });
+        Assert.Equal(LicenseStatus.InvalidSignature, V.Verify(forged, Inst, _now, null).Status);
+    }
+
+    [Fact]
+    public void License_signed_with_another_key_is_rejected()
+    {
+        var other = new TestIssuer();
+        Assert.Equal(LicenseStatus.InvalidSignature, V.Verify(other.Envelope(TestIssuer.Claims(Inst, _now, _now.AddDays(3))), Inst, _now, null).Status);
+    }
+
+    [Fact]
+    public void Sample_product_license_is_rejected()
+    {
+        var r = V.Verify(_issuer.Envelope(TestIssuer.Claims(Inst, _now, _now.AddDays(3), product: "SLM-SAMPLE")), Inst, _now, null);
+        Assert.Equal(LicenseStatus.WrongProduct, r.Status);
+        Assert.False(r.AllowsTransactions);
+    }
+
+    [Fact]
+    public void Wrong_installation_is_rejected() =>
+        Assert.Equal(LicenseStatus.WrongInstallation, V.Verify(_issuer.Envelope(TestIssuer.Claims("ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ", _now, _now.AddDays(3))), Inst, _now, null).Status);
+
+    [Fact]
+    public void Expiry_grace_and_not_yet_valid()
+    {
+        var lic = _issuer.Envelope(TestIssuer.Claims(Inst, _now.AddDays(-40), _now.AddDays(-2), graceDays: 5));
+        var g = V.Verify(lic, Inst, _now, null);
+        Assert.Equal(LicenseStatus.GracePeriod, g.Status);
+        Assert.True(g.AllowsTransactions);
+        Assert.Equal(LicenseStatus.Expired, V.Verify(lic, Inst, _now.AddDays(4), null).Status);
+        Assert.Equal(LicenseStatus.NotYetValid, V.Verify(_issuer.Envelope(TestIssuer.Claims(Inst, _now.AddDays(3), _now.AddDays(30))), Inst, _now, null).Status);
+    }
+
+    [Fact]
+    public void Clock_rollback_is_detected()
+    {
+        var lic = _issuer.Envelope(TestIssuer.Claims(Inst, _now.AddDays(-10), _now.AddDays(30)));
+        Assert.Equal(LicenseStatus.ClockRollback, V.Verify(lic, Inst, _now, lastSeenUtc: _now.AddDays(2)).Status);
+        Assert.Equal(LicenseStatus.Valid, V.Verify(lic, Inst, _now, lastSeenUtc: _now.AddMinutes(5)).Status); // within tolerance
+    }
+
+    [Fact]
+    public void Malformed_and_missing_key()
+    {
+        Assert.Equal(LicenseStatus.Malformed, V.Verify("not a license", Inst, _now, null).Status);
+        Assert.Equal(LicenseStatus.PublicKeyMissing, new LicenseVerifier(null).Verify("{}", Inst, _now, null).Status);
+    }
+
+    [Fact]
+    public void Installation_id_is_stable_and_machine_bound()
+    {
+        var a = InstallationId.Compute("machine-a", "seed");
+        Assert.Equal(a, InstallationId.Compute("machine-a", "seed"));
+        Assert.NotEqual(a, InstallationId.Compute("machine-b", "seed"));
+        Assert.Matches(new Regex("^[A-Z2-9]{4}(-[A-Z2-9]{4}){5}$"), a);
+    }
+
+    [Fact]
+    public void Modules_are_enforced_from_claims()
+    {
+        var r = V.Verify(_issuer.Envelope(TestIssuer.Claims(Inst, _now, _now.AddDays(3), modules: new[] { "pos", "inventory" })), Inst, _now, null);
+        Assert.True(r.Claims!.AllowsModule("pos"));
+        Assert.False(r.Claims.AllowsModule("accounting"));
+    }
+}
+
+public class MoneyAndVatTests
+{
+    [Fact]
+    public void Vat_exclusive_line()
+    {
+        var a = Money.Line(3, 10.00m, 0, 15, false);
+        Assert.Equal((30.00m, 4.50m, 34.50m), (a.Net, a.Vat, a.Total));
+    }
+
+    [Fact]
+    public void Vat_inclusive_line_splits_exactly()
+    {
+        var a = Money.Line(1, 115.00m, 0, 15, true);
+        Assert.Equal((100.00m, 15.00m, 115.00m), (a.Net, a.Vat, a.Total));
+        var b = Money.Line(3, 9.99m, 0, 15, true); // 29.97 gross
+        Assert.Equal(29.97m, b.Total);
+        Assert.Equal(b.Total, b.Net + b.Vat);
+        Assert.Equal(26.06m, b.Net);
+    }
+
+    [Fact]
+    public void Fractional_quantity_and_discount()
+    {
+        var a = Money.Line(2.5m, 4.20m, 0.50m, 15, false); // 10.50 - 0.50 = 10.00
+        Assert.Equal((10.00m, 1.50m, 11.50m), (a.Net, a.Vat, a.Total));
+        Assert.Throws<BusinessException>(() => Money.Line(1, 5, 6, 15, false));
+        Assert.Throws<BusinessException>(() => Money.Line(0, 5, 0, 15, false));
+    }
+
+    [Fact]
+    public void Rounding_is_half_away_from_zero() => Assert.Equal(0.13m, Money.R2(0.125m));
+
+    [Fact]
+    public void Zatca_qr_tlv_round_trip()
+    {
+        var b64 = ZatcaQr.Build("مؤسسة النور", "300000000000003", new DateTime(2026, 12, 5, 9, 30, 0, DateTimeKind.Utc), 115.00m, 15.00m);
+        var d = ZatcaQr.Decode(b64);
+        Assert.Equal("مؤسسة النور", d[1]);
+        Assert.Equal("300000000000003", d[2]);
+        Assert.Equal("2026-12-05T09:30:00Z", d[3]);
+        Assert.Equal("115.00", d[4]);
+        Assert.Equal("15.00", d[5]);
+    }
+
+    [Fact]
+    public void Csv_parser_handles_quotes_and_formula_injection()
+    {
+        var rows = Csv.Parse("a,b\n\"x, y\",\"say \"\"hi\"\"\"\n");
+        Assert.Equal("x, y", rows[1][0]);
+        Assert.Equal("say \"hi\"", rows[1][1]);
+        Assert.Equal("'=cmd()", Csv.Escape("=cmd()"));
+        Assert.Equal("-5", Csv.Escape("-5"));
+    }
+
+    [Fact]
+    public void Arabic_search_normalization()
+    {
+        Assert.Equal(TextSearch.Normalize("مسامير"), TextSearch.Normalize("مَسامير"));
+        Assert.Equal(TextSearch.Normalize("أنبوب"), TextSearch.Normalize("انبوب"));
+    }
+}
+
+public class MigrationSafetyTests
+{
+    /// <summary>Updates must preserve data: no migration may drop or rename tables/columns in Up().</summary>
+    [Fact]
+    public void Migrations_are_additive_only()
+    {
+        var dir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/SmartBusinessHub.Api/Data/Migrations"));
+        Assert.True(Directory.Exists(dir), dir);
+        foreach (var f in Directory.GetFiles(dir, "*.cs").Where(f => !f.EndsWith(".Designer.cs") && !f.EndsWith("Snapshot.cs")))
+        {
+            var text = File.ReadAllText(f);
+            var up = text[..text.IndexOf("protected override void Down", StringComparison.Ordinal)];
+            foreach (var op in new[] { "DropTable", "DropColumn", "RenameColumn", "RenameTable", "DropIndex(", "AlterColumn", "Sql(\"DELETE", "Sql(\"TRUNCATE" })
+                Assert.False(up.Contains(op), $"{Path.GetFileName(f)} contains destructive operation {op} in Up()");
+        }
+    }
+}

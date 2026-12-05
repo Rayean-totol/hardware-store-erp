@@ -1,0 +1,15 @@
+# Smart Business Hub Web Pro
+bin/
+obj/
+.devdata/
+node_modules/
+frontend/dist/
+dist/
+artifacts/
+*.user
+.vs/
+TestResults/
+# Never commit signing keys (only the PUBLIC verification key belongs in the build, and it is supplied at build time).
+*.key
+*private*.pem
+backend/licensing-keys/*.pem
