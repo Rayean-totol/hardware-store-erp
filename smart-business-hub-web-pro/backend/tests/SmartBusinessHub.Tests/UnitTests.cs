@@ -205,4 +205,72 @@ public class ProvisionerTests
         probe.Start(); var free = ((System.Net.IPEndPoint)probe.LocalEndpoint).Port; probe.Stop();
         Assert.NotEqual(free, SmartBusinessHub.Api.Provisioner.FreePort(free, exclude: free));
     }
+
+    [Fact]
+    public async Task Tool_run_returns_even_when_a_background_grandchild_keeps_the_output_pipe_open()
+    {
+        // Regression test for 1.0.0 "stuck at Preparing the database": pg_ctl start left postgres.exe holding setup's pipes.
+        if (OperatingSystem.IsWindows()) return;
+        var root = Directory.CreateTempSubdirectory("sbh-prov-").FullName;
+        try
+        {
+            using var log = new SmartBusinessHub.Api.ProvisionLog(root);
+            var opts = new SmartBusinessHub.Api.ProvisionOptions("/nonexistent", Path.Combine(root, "pg"), root, 5544, 5080, false, false, TimeSpan.FromSeconds(5), "");
+            var run = new SmartBusinessHub.Api.ProvisionRun(opts, log);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            await run.RunAsync("/bin/sh", new[] { "-c", "sleep 60 & echo started" }, TimeSpan.FromSeconds(40));
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(15), $"took {sw.Elapsed}");
+            Assert.Contains("started", File.ReadAllText(Path.Combine(root, "logs", "install-latest.log")));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public async Task Tool_run_times_out_instead_of_hanging()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var root = Directory.CreateTempSubdirectory("sbh-prov-").FullName;
+        try
+        {
+            using var log = new SmartBusinessHub.Api.ProvisionLog(root);
+            var run = new SmartBusinessHub.Api.ProvisionRun(new SmartBusinessHub.Api.ProvisionOptions("/x", root, root, 1, 1, false, false, TimeSpan.Zero, ""), log);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var ex = await Assert.ThrowsAsync<SmartBusinessHub.Api.ProvisionException>(() => run.RunAsync("/bin/sleep", new[] { "60" }, TimeSpan.FromSeconds(2)));
+            Assert.Contains("timed out", ex.Message);
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(10));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void Managed_postgresql_conf_block_is_replaced_not_duplicated()
+    {
+        var conf = "shared_buffers = 128MB\n";
+        var once = SmartBusinessHub.Api.Provisioner.WithManagedConf(conf, 5544, @"C:\ProgramData\SBH\logs\postgresql");
+        var twice = SmartBusinessHub.Api.Provisioner.WithManagedConf(once, 5545, @"C:\ProgramData\SBH\logs\postgresql");
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(twice, "Smart Business Hub Web Pro \\(managed\\)").Count);
+        Assert.Contains("port = 5545", twice);
+        Assert.DoesNotContain("port = 5544", twice);
+        Assert.Contains("listen_addresses = '127.0.0.1'", twice);
+        Assert.Contains("log_directory = 'C:/ProgramData/SBH/logs/postgresql'", twice);
+        Assert.StartsWith("shared_buffers = 128MB", twice);
+    }
+
+    [Fact]
+    public void Automatic_recovery_is_refused_when_the_server_has_run_before()
+    {
+        var root = Directory.CreateTempSubdirectory("sbh-prov-").FullName;
+        try
+        {
+            Assert.False(SmartBusinessHub.Api.Provisioner.AppHasRunBefore(root));
+            Directory.CreateDirectory(Path.Combine(root, "logs"));
+            File.WriteAllText(Path.Combine(root, "logs", "install-latest.log"), "x");
+            File.WriteAllText(Path.Combine(root, "logs", "postgres-provision.log"), "");
+            Assert.False(SmartBusinessHub.Api.Provisioner.AppHasRunBefore(root)); // a failed 1.0.0 install leaves only these
+            File.WriteAllText(Path.Combine(root, "logs", "server-20261205.log"), "x");
+            Assert.True(SmartBusinessHub.Api.Provisioner.AppHasRunBefore(root));
+        }
+        finally { Directory.Delete(root, true); }
+    }
 }
+

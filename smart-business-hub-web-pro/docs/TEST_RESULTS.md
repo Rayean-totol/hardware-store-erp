@@ -1,4 +1,37 @@
-# Smart Business Hub Web Pro 1.0.0: Test Results
+# Smart Business Hub Web Pro: Test Results
+
+## Version 1.0.1 (installer fix), executed 2026-12-05 on Linux
+
+Environment: .NET SDK 8.0.134, PostgreSQL 16 binaries, NSIS 3.09. **No Windows machine was available.**
+
+| Check | Result |
+|---|---|
+| `dotnet test` (backend) | **33 passed, 0 failed.** The 29 earlier tests, plus 4 new installer tests:<br>• a tool whose background grandchild keeps the output pipe open returns at once (regression test for the 1.0.0 hang);<br>• a hung tool is stopped by its timeout;<br>• the managed `postgresql.conf` block is replaced, not duplicated;<br>• automatic recovery is refused once the server has run. |
+| Root-cause reproduction | A reader that waits for end-of-output, as 1.0.0 did, blocked until it was killed when a background child held the pipe. This is the same mechanism as `pg_ctl.exe`, whose Windows command template (`"%s" /C ""%s" … >> "%s" 2>&1"` via `CreateProcessAsUser`) was confirmed in the bundled binary. |
+| Scenario A: the exact state left by the failed 1.0.0 install | **Passed (2 s).** Setup stopped the leftover database server, moved the unrecoverable folder aside (kept, not deleted), initialised a new one, created the role and database, and wrote `server.json`. |
+| Scenario B: re-run on a completed installation | Passed. Upgrade/repair mode; nothing changed. |
+| Scenario C: web server on the provisioned database (Production mode) | Passed. `/api/health` returned `ok`. The database held only reference data (25 accounts, 6 roles, 17 units). |
+| Scenario D: interrupted 1.0.1 run, saved state present | Passed. Resumed; the role password was reset to the saved one. |
+| Scenario E: saved state with a wrong password | Passed. Retried from scratch after moving the folder aside. |
+| Scenario F: `server.json` missing after the server had run | Passed. Refused with instructions; nothing moved or changed. |
+| Installer build | `SmartBusinessHubWebPro-Setup.exe` 1.0.1 built with **0 NSIS warnings**. Version resource 1.0.1. The payload contains the new provisioner. |
+
+**Not tested (no Windows available):**
+- Running the 1.0.1 setup on Windows.
+- The Windows-only code paths:
+  - `pg_ctl register` with NT AUTHORITY\NetworkService, and service start/stop through the Service Control Manager;
+  - `icacls` permissions, `sc.exe` creation of `SBHWebPro`, and the `/api/health` wait on Windows;
+  - stopping leftover processes in the installer (PowerShell), and the firewall rule.
+- Upgrade over 1.0.0 and uninstall on Windows.
+
+**Before release:** run setup on:
+1. the PC where 1.0.0 failed, which exercises the recovery path;
+2. a clean Windows 10/11 machine;
+3. a PC with an existing PostgreSQL / SQL Server, and confirm both remain untouched.
+
+---
+
+# Version 1.0.0 test results
 
 Executed on 2026-12-05 on a Linux build machine:
 - .NET SDK 8.0.134, Node.js 22.23.5, PostgreSQL 16 (test server), NSIS 3.09, Chromium via Playwright 1.63.0.

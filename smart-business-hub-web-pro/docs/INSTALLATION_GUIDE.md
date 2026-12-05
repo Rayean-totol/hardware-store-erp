@@ -1,6 +1,6 @@
 # Smart Business Hub Web Pro: Installation Guide
 
-Version 1.0.0 · Windows 10/11 (64-bit) or Windows Server 2019+
+Version 1.0.1 · Windows 10/11 (64-bit) or Windows Server 2019+
 
 ## 1. Before you start
 
@@ -25,8 +25,9 @@ Smart Business Hub **Desktop** is not modified. Web Pro uses different folders, 
    - creates the data folder `C:\ProgramData\SmartBusinessHubWebPro`, restricted to SYSTEM, Administrators and the installing user;
    - creates an **empty** database `sbh_webpro`. It contains only system reference data (roles, units, chart of accounts) and **no demo records**;
    - registers two Windows services that start automatically:
-     - `SBHWebProDB`: the private database, listening on `127.0.0.1:5544`, or the next free port;
+     - `SBHWebProDB`: the private database, running as *NT AUTHORITY\NetworkService* and listening on `127.0.0.1:5544`, or the next free port;
      - `SBHWebPro`: the web server, restarted automatically if it stops;
+   - starts both services and waits until the web server answers. Every step is logged to `logs\install-latest.log`;
    - creates shortcuts: **Smart Business Hub Web Pro** (opens the browser) and **Server Manager**.
 5. On the last page, tick **Open Smart Business Hub Web Pro in the browser** and click **Finish**.
 
@@ -66,7 +67,15 @@ Run the new `SmartBusinessHubWebPro-Setup.exe` over the existing installation.
 - **All data and settings are kept.** The database is not re-created.
 - If the new version changes the database schema, the server first takes an automatic **pre-upgrade backup** (`backups\sbh-backup-…-pre_upgrade.zip`). Then it applies additive migrations. If that backup fails, the upgrade stops and the data is left unchanged.
 
-## 6. Uninstall
+## 6. Repair an unfinished or broken installation
+
+Run `SmartBusinessHubWebPro-Setup.exe` again: setup is safe to repeat.
+
+- **An earlier attempt stopped during "Preparing the database"** (for example the 1.0.0 problem): setup stops the leftover database process, which belongs to this product only. If it cannot complete the unfinished database folder, it **moves it aside** to `pgdata.incomplete-<date>`; the folder is kept, not deleted, and holds no business data. Then setup creates a clean one, registers both services, starts them and waits until the web server answers.
+- **Services missing or stopped** on an installation that already has `config\server.json`: setup keeps every setting and all data, registers the missing services and starts them.
+- **Protection rule:** if `config\server.json` is missing but the server has clearly run before (data-protection keys, server logs or backups exist), setup does **not** re-create anything automatically. It stops with instructions to restore `config\server.json` (a copy is kept as `server.json.previous`).
+
+## 7. Uninstall
 
 Use **Settings → Apps → Smart Business Hub Web Pro → Uninstall**, or the Start-menu **Uninstall** shortcut.
 
@@ -74,13 +83,14 @@ Use **Settings → Apps → Smart Business Hub Web Pro → Uninstall**, or the S
 - **Keeps:** `C:\ProgramData\SmartBusinessHubWebPro` (database, backups, uploads, license, document locker). Reinstalling uses this data again.
 - To erase all data permanently, first copy a backup elsewhere. Then delete that folder manually.
 
-## 7. Troubleshooting
+## 8. Troubleshooting
 
 | Problem | What to do |
 |---|---|
 | Browser shows "can't reach this page" | Open **Server Manager**: check that both services are *running* and see the log. Click **Start** or **Restart**. |
 | Setup says the Visual C++ runtime is missing | Install it from <https://aka.ms/vs/17/release/vc_redist.x64.exe>, then run setup again. |
-| "Database setup failed" | Read `C:\ProgramData\SmartBusinessHubWebPro\logs\postgres-provision.log`. Nothing was deleted. Fix the cause (often antivirus blocking `postgres.exe`, or low disk space) and run setup again. |
+| "Server setup failed" | Click **Yes** to open the setup log (`C:\ProgramData\SmartBusinessHubWebPro\logs\install-latest.log`). It lists every step and the last lines of the database server log. Nothing was deleted. Fix the cause (often antivirus blocking `postgres.exe`, or low disk space) and run setup again; it resumes. |
+| "Installed, but the web server has not answered yet" | It may still be starting. Wait a minute and open **Server Manager**. If it stays stopped, see `logs\server-*.log` and `logs\install-latest.log`. |
 | Port already used | Setup picks the next free port. To change it later: **Server Manager → Network settings**. |
 | Other devices cannot connect | See **MOBILE_LAN_GUIDE.md**. |
 | "Public key missing" on the License page | The installer was built without the vendor's license public key. Install a build made with `installer/keys/publickey.pem` (see BUILD_AND_DEPLOY.md). |
@@ -92,4 +102,4 @@ Files and folders:
 | Program | `C:\Program Files\Smart Business Hub Web Pro\` (`app`, `manager`, `pgsql\17`, `docs`) |
 | Data | `C:\ProgramData\SmartBusinessHubWebPro\` (`pgdata`, `backups`, `uploads`, `locker`, `license`, `logs`, `config`) |
 | Server settings | `config\server.json` (port, LAN, HTTPS certificate, database connection; contains a generated password, admin-only) |
-| Logs | `logs\server-YYYYMMDD.log` (kept 30 days) |
+| Logs | `logs\server-YYYYMMDD.log` (web server, kept 30 days), `logs\postgresql\` (database server), `logs\install-latest.log` and `logs\install-*.log` (each setup run), `logs\setup.log` (installer steps) |

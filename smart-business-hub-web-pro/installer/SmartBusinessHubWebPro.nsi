@@ -23,8 +23,17 @@ SetCompressorDictSize 64
 !include x64.nsh
 !include WinMessages.nsh
 
+; Writes a line to the installer details and to <data>\logs\setup.log (the provisioner writes logs\install-*.log).
+!macro SetupLog msg
+  DetailPrint "${msg}"
+  FileOpen $9 "$DataRoot\logs\setup.log" a
+  FileSeek $9 0 END
+  FileWrite $9 "${msg}$\r$\n"
+  FileClose $9
+!macroend
+
 !ifndef VERSION
-  !define VERSION "1.0.0"
+  !define VERSION "1.0.1"
 !endif
 !ifndef STAGE
   !define STAGE "stage"
@@ -198,18 +207,27 @@ Section "Install"
   SetShellVarContext all
   Call EnsureVcRuntime
 
-  ${If} $IsUpgrade == "1"
-    DetailPrint "Upgrade: stopping the server (data is kept)..."
-    nsExec::ExecToLog 'taskkill.exe /IM SBHWebProManager.exe /F'
-    nsExec::ExecToLog '${PS} "Stop-Service -Name ${APPSVC} -Force -ErrorAction SilentlyContinue"'
-    ; Stop only OUR database service, so its binaries can be replaced. No other PostgreSQL service is touched.
-    nsExec::ExecToLog '${PS} "Stop-Service -Name ${DBSVC} -Force -ErrorAction SilentlyContinue"'
-    Sleep 1500
-    ; Program folders hold no business data (that lives in $DataRoot); replace them cleanly.
-    RMDir /r "$INSTDIR\app"
-    RMDir /r "$INSTDIR\manager"
-  ${EndIf}
+  CreateDirectory "$DataRoot"
+  CreateDirectory "$DataRoot\logs"
+  !insertmacro SetupLog "Smart Business Hub Web Pro ${VERSION} setup started (upgrade: $IsUpgrade, folder: $INSTDIR)"
 
+  ; ---- stop OUR components before replacing files. Also on a "fresh" install: a failed 1.0.0 attempt can have left
+  ;      postgres.exe running from this folder, which would lock the files. Nothing outside this product is touched.
+  !insertmacro SetupLog "Stopping Smart Business Hub Web Pro services and processes (data is kept)..."
+  nsExec::ExecToLog /TIMEOUT=30000 'taskkill.exe /IM SBHWebProManager.exe /F'
+  nsExec::ExecToLog /TIMEOUT=180000 '${PS} "Stop-Service -Name ${APPSVC} -Force -ErrorAction SilentlyContinue; Stop-Service -Name ${DBSVC} -Force -ErrorAction SilentlyContinue"'
+  ${If} ${FileExists} "$INSTDIR\pgsql\${PGMAJOR}\bin\pg_ctl.exe"
+  ${AndIf} ${FileExists} "$DataRoot\pgdata\postmaster.pid"
+    nsExec::ExecToLog /TIMEOUT=90000 '"$INSTDIR\pgsql\${PGMAJOR}\bin\pg_ctl.exe" stop -D "$DataRoot\pgdata" -m fast -w -t 60'
+  ${EndIf}
+  ; Last resort: end only processes whose program file is inside THIS product's folder (never other PostgreSQL / SQL Server).
+  nsExec::ExecToLog /TIMEOUT=60000 `${PS} "$$d = '$INSTDIR\'; Get-Process -Name postgres,pg_ctl,SmartBusinessHub.Api -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and $$_.Path.StartsWith($$d, [System.StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue"`
+  Sleep 2000
+  ; Program folders hold no business data (that lives in $DataRoot); replace them cleanly.
+  RMDir /r "$INSTDIR\app"
+  RMDir /r "$INSTDIR\manager"
+
+  !insertmacro SetupLog "Copying program files..."
   SetOutPath "$INSTDIR\app"
   File /r "${STAGE}\app\*.*"
   SetOutPath "$INSTDIR\manager"
@@ -222,72 +240,34 @@ Section "Install"
   SetOutPath "$INSTDIR"
   File "assets\app.ico"
 
-  ; ---- first-time setup of the private database and configuration (no-op on upgrade)
-  CreateDirectory "$DataRoot"
-  CreateDirectory "$DataRoot\logs"
+  ; ---- database, configuration, both Windows services, startup and health check: all done (and logged) by the provisioner.
+  ;      Re-running setup repairs or completes an earlier, unfinished installation.
   ${If} $Lan == "1"
     StrCpy $1 "--lan"
   ${Else}
     StrCpy $1 ""
   ${EndIf}
-  DetailPrint "Preparing the database (this can take a minute)..."
-  nsExec::ExecToLog '"$INSTDIR\app\SmartBusinessHub.Api.exe" provision --pg-bin "$INSTDIR\pgsql\${PGMAJOR}\bin" --pg-data "$DataRoot\pgdata" --data-root "$DataRoot" --pg-port 5544 --app-port $AppPort $1'
+  !insertmacro SetupLog "Preparing the database and starting the server (this can take a few minutes)..."
+  nsExec::ExecToLog /TIMEOUT=1200000 '"$INSTDIR\app\SmartBusinessHub.Api.exe" provision --pg-bin "$INSTDIR\pgsql\${PGMAJOR}\bin" --pg-data "$DataRoot\pgdata" --data-root "$DataRoot" --pg-port 5544 --app-port $AppPort --health-timeout 240 $1'
   Pop $0
-  ${If} $0 != "0"
-    MessageBox MB_ICONSTOP "Database setup failed (code $0). Details are shown in the installer log and in $DataRoot\logs.$\r$\nNo existing data was deleted."
+  !insertmacro SetupLog "Server setup result: $0 (log: $DataRoot\logs\install-latest.log)"
+  ${If} $0 == "2"
+    MessageBox MB_ICONEXCLAMATION "${PRODUCT} was installed and its services were registered, but the web server has not answered yet.$\r$\n$\r$\nIt may still be starting. Open the Server Manager to check the status. Details: $DataRoot\logs\install-latest.log"
+  ${ElseIf} $0 != "0"
+    ${If} ${Cmd} `MessageBox MB_YESNO|MB_ICONSTOP "Server setup failed (result: $0). No business data was deleted, and running this setup again resumes safely.$\r$\n$\r$\nOpen the setup log now?$\r$\n$DataRoot\logs\install-latest.log" IDYES`
+      Exec 'notepad.exe "$DataRoot\logs\install-latest.log"'
+    ${EndIf}
     Abort
   ${EndIf}
 
-  ; Final values chosen by the provisioning step (it moves to a free port when the requested one is taken).
+  ; Final values chosen by the provisioner (it moves to a free port when the requested one is taken).
   ReadINIStr $AppPort "$DataRoot\config\installer.ini" "server" "port"
   ReadINIStr $Lan "$DataRoot\config\installer.ini" "server" "lan"
-  ReadINIStr $2 "$DataRoot\config\installer.ini" "database" "pgbin"
-  ReadINIStr $3 "$DataRoot\config\installer.ini" "database" "pgdata"
-
-  ; ---- database service (ours only)
-  nsExec::ExecToLog 'sc.exe query ${DBSVC}'
-  Pop $0
-  ${If} $0 != "0"
-    DetailPrint "Registering the database service ${DBSVC}..."
-    nsExec::ExecToLog '"$2\pg_ctl.exe" register -N ${DBSVC} -D "$3" -S auto'
-    Pop $0
-    ${If} $0 != "0"
-      MessageBox MB_ICONSTOP "Could not register the database service (code $0). No data was deleted."
-      Abort
-    ${EndIf}
-    nsExec::ExecToLog 'sc.exe description ${DBSVC} "Private PostgreSQL instance for ${PRODUCT} (localhost only)."'
-  ${EndIf}
-
-  ; ---- application service
-  nsExec::ExecToLog 'sc.exe query ${APPSVC}'
-  Pop $0
-  ${If} $0 != "0"
-    DetailPrint "Registering the web server service ${APPSVC}..."
-    nsExec::ExecToLog 'sc.exe create ${APPSVC} binPath= "\"$INSTDIR\app\SmartBusinessHub.Api.exe\"" start= delayed-auto depend= ${DBSVC} DisplayName= "${PRODUCT}"'
-    Pop $0
-    ${If} $0 != "0"
-      MessageBox MB_ICONSTOP "Could not register the web server service (code $0). No data was deleted."
-      Abort
-    ${EndIf}
-  ${Else}
-    nsExec::ExecToLog 'sc.exe config ${APPSVC} binPath= "\"$INSTDIR\app\SmartBusinessHub.Api.exe\"" start= delayed-auto depend= ${DBSVC}'
-  ${EndIf}
-  nsExec::ExecToLog 'sc.exe description ${APPSVC} "${PRODUCT} web server (business app, POS, inventory and accounting)."'
-  nsExec::ExecToLog 'sc.exe failure ${APPSVC} reset= 86400 actions= restart/5000/restart/15000/restart/60000'
-  nsExec::ExecToLog 'sc.exe failure ${DBSVC} reset= 86400 actions= restart/5000/restart/15000/restart/60000'
 
   ; ---- firewall: web port only, Private/Domain profiles only, and only when LAN access is on
-  nsExec::ExecToLog 'netsh.exe advfirewall firewall delete rule name="${FWRULE}"'
+  nsExec::ExecToLog /TIMEOUT=60000 'netsh.exe advfirewall firewall delete rule name="${FWRULE}"'
   ${If} $Lan == "1"
-    nsExec::ExecToLog 'netsh.exe advfirewall firewall add rule name="${FWRULE}" dir=in action=allow protocol=TCP localport=$AppPort profile=private,domain'
-  ${EndIf}
-
-  ; ---- start
-  DetailPrint "Starting services..."
-  nsExec::ExecToLog '${PS} "Start-Service -Name ${DBSVC}; Start-Service -Name ${APPSVC}"'
-  Pop $0
-  ${If} $0 != "0"
-    MessageBox MB_ICONEXCLAMATION "The services were installed but did not start. Open the Server Manager to see the status and logs."
+    nsExec::ExecToLog /TIMEOUT=60000 'netsh.exe advfirewall firewall add rule name="${FWRULE}" dir=in action=allow protocol=TCP localport=$AppPort profile=private,domain'
   ${EndIf}
 
   ; ---- shortcuts
@@ -343,6 +323,7 @@ Section "Uninstall"
   nsExec::ExecToLog '${PS} "Stop-Service -Name ${DBSVC} -Force -ErrorAction SilentlyContinue"'
   nsExec::ExecToLog 'sc.exe delete ${DBSVC}'
   nsExec::ExecToLog 'netsh.exe advfirewall firewall delete rule name="${FWRULE}"'
+  nsExec::ExecToLog /TIMEOUT=60000 `${PS} "$$d = '$INSTDIR\'; Get-Process -Name postgres,pg_ctl,SmartBusinessHub.Api -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and $$_.Path.StartsWith($$d, [System.StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue"`
   Sleep 1500
 
   RMDir /r "$INSTDIR\app"

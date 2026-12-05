@@ -29,6 +29,10 @@
     <EmbeddedResource Include="$(SlmPublicKeyPath)" LogicalName="publickey.pem" Condition="Exists('$(SlmPublicKeyPath)')" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="SmartBusinessHub.Tests" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>

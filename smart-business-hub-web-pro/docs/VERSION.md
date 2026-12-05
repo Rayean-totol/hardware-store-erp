@@ -3,8 +3,8 @@
 | Item | Value |
 |---|---|
 | Product | Smart Business Hub Web Pro |
-| Version | **1.0.0** (`backend/Directory.Build.props`) |
-| Release date | 2026-12-05 |
+| Version | **1.0.1** (`backend/Directory.Build.props`) |
+| Release date | 2026-12-05 (1.0.1: 2026-12-05) |
 | License product ID | SBH-001 (Smart License Manager Pro, `.slmlic`, ES256) |
 | Installer | `SmartBusinessHubWebPro-Setup.exe` (NSIS 3, x64), with a `.sha256` checksum next to it |
 | Database schema | EF Core migration `20261205195520_InitialSchema` |
@@ -19,6 +19,29 @@
 | Frontend | React 18.3.1, TypeScript 5.6.3, Vite 5.4.11 (installable PWA) |
 | Server Manager | .NET 8 Windows Forms (`SBHWebProManager.exe`) |
 | Languages | English, Arabic (RTL), Bangla |
+
+## 1.0.1: installer fix
+
+**Problem in 1.0.0:** setup stopped at "Preparing the database". After that:
+- the services were never registered;
+- `server.json` was never written;
+- running setup again failed with "Database setup failed (code 1)".
+
+**Root cause:** during setup the database server was started with `pg_ctl start` while setup captured its output. On Windows, `pg_ctl` launches `postgres.exe` with handle inheritance, so the long-running database server kept setup's output pipes open. Setup waited forever for that output to finish. A second run then found the half-finished database folder without its configuration, and refused to continue.
+
+**Changes:**
+- On Windows the database is started only as a Windows service (`SBHWebProDB`, NT AUTHORITY\NetworkService), never as a child of setup.
+- Every tool started by setup has a timeout. Setup never waits indefinitely for output.
+- Setup itself now registers and starts both services. It then waits for `/api/health` and reports the result.
+- **Safe recovery** from unfinished installations:
+  - stops the leftover database process of this product;
+  - resumes with the saved setup state, or moves the unfinished database folder aside (never deletes it);
+  - refuses automatic recovery if the server has ever run.
+- Full setup logging: `logs\install-latest.log`, `logs\install-*.log` and `logs\setup.log`. Database server logs go to `logs\postgresql\`.
+- Re-running setup repairs missing or stopped services on existing installations without touching data.
+- The installer stops only processes started from its own program folder before replacing files. Other PostgreSQL, SQL Server and application installations are not touched.
+
+No changes to application features, licensing or data formats.
 
 ## 1.0.0: first release
 
