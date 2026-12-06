@@ -7,9 +7,10 @@ namespace SmartBusinessHub.Licensing;
 /// <summary>
 /// Derives a stable Installation ID from the host machine identity and a per-installation random seed.
 ///
-/// NOTE: SLM's own Installation ID algorithm was not available. This ID is what the customer copies
-/// into Smart License Manager Pro and what the issued license must contain as installationId. If SLM
-/// computes its own fingerprint, replace <see cref="Compute"/> to match it.
+/// Smart License Manager Pro binds a license to the free-text "Device ID" entered by the vendor (signed as
+/// deviceId) and compares it with the value the customer application supplies. For Web Pro that value is
+/// this Installation ID: the customer copies it from Administration -> License into SLM's Device ID field.
+/// The algorithm is unchanged since 1.0.0, so existing Installation IDs stay the same.
 /// </summary>
 public static class InstallationId
 {

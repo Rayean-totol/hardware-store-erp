@@ -22,10 +22,14 @@ public class LicenseVerifierTests
     }
 
     [Fact]
-    public void Valid_jws_and_der_signatures_are_accepted()
+    public void Lifetime_and_unbound_licenses_follow_slm_rules()
     {
-        Assert.Equal(LicenseStatus.Valid, V.Verify(_issuer.Jws(TestIssuer.Claims(Inst, _now.AddDays(-1), null, type: "lifetime")), Inst, _now, null).Status);
-        Assert.Equal(LicenseStatus.Valid, V.Verify(_issuer.Envelope(TestIssuer.Claims(Inst, _now.AddDays(-1), _now.AddDays(5)), der: true), Inst, _now, null).Status);
+        var life = V.Verify(_issuer.Envelope(TestIssuer.Claims(Inst, _now.AddDays(-1), null)), Inst, _now.AddYears(40), null);
+        Assert.Equal(LicenseStatus.Valid, life.Status);
+        Assert.Null(life.Claims!.ExpiresAt);
+        Assert.Null(life.RemainingDays);
+        // SLM: no deviceId means the license is not bound to a device.
+        Assert.Equal(LicenseStatus.Valid, V.Verify(_issuer.Envelope(TestIssuer.Claims(null, _now.AddDays(-1), null)), Inst, _now, null).Status);
     }
 
     [Fact]
@@ -33,8 +37,8 @@ public class LicenseVerifierTests
     {
         var lic = _issuer.Envelope(TestIssuer.Claims(Inst, _now.AddDays(-1), _now.AddDays(30)));
         var doc = System.Text.Json.JsonDocument.Parse(lic).RootElement;
-        var payload = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(doc.GetProperty("payload").GetString()!)).Replace("\"yearly\"", "\"lifetime\"");
-        var forged = System.Text.Json.JsonSerializer.Serialize(new { alg = "ES256", payload = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(payload)), signature = doc.GetProperty("signature").GetString() });
+        var payload = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(doc.GetProperty("payloadBase64").GetString()!)).Replace("\"Year1\"", "\"Lifetime\"");
+        var forged = System.Text.Json.JsonSerializer.Serialize(new { formatVersion = 1, algorithm = "ES256", keyId = _issuer.KeyId, payloadBase64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(payload)), signatureBase64 = doc.GetProperty("signatureBase64").GetString() });
         Assert.Equal(LicenseStatus.InvalidSignature, V.Verify(forged, Inst, _now, null).Status);
     }
 

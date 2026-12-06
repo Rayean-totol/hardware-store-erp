@@ -1,5 +1,35 @@
 # Smart Business Hub Web Pro: Test Results
 
+## Version 1.0.2 (SLM license compatibility), executed 2026-12-06 on Linux
+
+Environment:
+- .NET SDK 8.0.134, PostgreSQL 16, NSIS 3.09;
+- Smart License Manager Pro source at commit `52b8107`.
+
+**No Windows machine was available.**
+
+**Where the test licenses came from.** Every license used below was written by **SLM's own code** with a throw-away **test** key: `SLM.Data.LicenseService.Issue` / `ApplyRenewal` → `SLM.Licensing.LicenseSigner`, run by `tools/slm-fixture-generator`. SLM's own `LicenseVerifier` checked every file and gave the expected verdict. No license signed with the real vendor key was available.
+
+| Check | Result |
+|---|---|
+| `dotnet test` (backend) | **55 passed, 0 failed.** 22 new SLM tests in `SlmFixtureTests.cs`. |
+| Same verdict as SLM for 12 real SLM files | Passed for each file: lifetime (bound, unbound, no modules, POS+Sales only), Year1, renewed Year1, 7-day trial, grace, expired, not yet valid, other device, wrong product (SBH-002). |
+| Claim mapping | Passed: product, device, type, start/expiry, customer code, user/branch/device limits, renewal expiry. |
+| Signature never bypassed | Passed. Each of these is rejected:<br>• payload edited to make the license lifetime;<br>• license re-bound to another device;<br>• empty or zero signature;<br>• `algorithm` changed to `none`;<br>• a different SLM key (the error names both key IDs). |
+| File variants | Passed. A UTF-8 BOM, trailing newline, non-indented JSON, PascalCase names and a lower-case Installation ID are accepted. Format version 2 and the old provisional layout are rejected with a clear message. |
+| Installation ID | Passed. The algorithm is unchanged: the fixture ID computed with the 1.0.1 algorithm matches. |
+| API activation on a real database (`SlmActivationTests`) | Passed:<br>• other-device, wrong-product and expired licenses are refused;<br>• a POS+Sales lifetime license blocks stock adjustment with **402** (module not licensed);<br>• a full lifetime license allows it;<br>• after a restart the license is still valid and the data is intact. |
+| **In-place upgrade 1.0.1 → 1.0.2** (Production mode, real provisioner, same data folder) | **Passed.**<br>1. 1.0.1 was provisioned and the company set up. With SLM's `publickey.pem` installed by hand in `app/license/`, activating a real SLM lifetime license **reproduced the reported error "License file could not be read."**<br>2. The upgrade then followed the order setup 1.0.2 uses: keep `app/license`, replace `app`, restore it, then run the provisioner. The provisioner reported "Existing configuration found: upgrade/repair mode".<br>3. `installation.json` and `server.json` were byte-identical (sha256) before and after. The Installation ID was unchanged (`K469-…-KT8W`), and the hand-installed public key was still used (key ID shown).<br>4. Activation results on 1.0.2:<br>• wrong product and expired licenses refused;<br>• a POS+Sales license gave **402** on a stock adjustment;<br>• the full lifetime license was **valid** (type Lifetime, no expiry, limits 3/5/2); the stock adjustment returned 200 and invoice **INV-000001** was issued;<br>• the other-device license was refused.<br>5. After a restart the license was still valid, and the product created under 1.0.1 was still there. |
+| Frontend | `tsc -b` passed with no errors. `vitest`: 17 passed. |
+| Installer build | `SmartBusinessHubWebPro-Setup.exe` 1.0.2 built with **0 NSIS warnings**. The version resource is 1.0.2, and the payload contains the new licensing DLL. Built **without** an embedded public key, because `installer/keys/publickey.pem` is not available here. The server therefore uses the key in `app\license\publickey.pem`, which setup keeps. |
+
+**Not tested:**
+- A license signed with **your real SLM signing key**. Activate one after installing; the License page shows the trusted key ID to compare with SLM.
+- Running the 1.0.2 setup on Windows, including the new step that keeps `app\license` during the upgrade (NSIS `CopyFiles`). The same order was tested on Linux with the real provisioner.
+- Everything listed as not tested for 1.0.1 below still applies.
+
+---
+
 ## Version 1.0.1 (installer fix), executed 2026-12-05 on Linux
 
 Environment: .NET SDK 8.0.134, PostgreSQL 16 binaries, NSIS 3.09. **No Windows machine was available.**

@@ -14,44 +14,50 @@ using SmartBusinessHub.Licensing;
 namespace SmartBusinessHub.Tests;
 
 /// <summary>
-/// TEST-ONLY license issuer. Uses a throw-away key pair generated per test run. It is not part of any
-/// production project and the real Smart License Manager Pro private key is never used or needed.
+/// TEST-ONLY license issuer that writes the Smart License Manager Pro file format exactly as SLM's
+/// LicenseSigner does (camelCase LicensePayload JSON signed once, ES256 IEEE P1363, LicenseFile wrapper).
+/// Uses a throw-away key pair per run; the real SLM private key is never used or needed.
+/// Real files produced by SLM's own code are in Fixtures/slm (see SlmFixtureTests).
 /// </summary>
 public sealed class TestIssuer
 {
     public ECDsa Key { get; } = ECDsa.Create(ECCurve.NamedCurves.nistP256);
     public string PublicPem => Key.ExportSubjectPublicKeyInfoPem();
+    public string KeyId => SlmKeyId.Compute(Key);
 
-    public static JsonObject Claims(string installationId, DateTimeOffset issued, DateTimeOffset? expires, string product = ProductInfo.ProductId,
-        string type = "yearly", int graceDays = 0, int? maxUsers = null, int? maxDevices = null, int? maxBranches = null, string[]? modules = null)
+    /// <summary>An SLM LicensePayload. A null <paramref name="installationId"/> means not device-bound.</summary>
+    public static JsonObject Claims(string? installationId, DateTimeOffset issued, DateTimeOffset? expires, string product = ProductInfo.ProductId,
+        string type = "Year1", int graceDays = 0, int? maxUsers = null, int? maxDevices = null, int? maxBranches = null, string[]? modules = null)
     {
-        var o = new JsonObject
+        static string D(DateTimeOffset d) => d.UtcDateTime.ToString("O");
+        return new JsonObject
         {
-            ["licenseId"] = "LIC-" + Guid.NewGuid().ToString("N")[..8], ["productId"] = product, ["installationId"] = installationId,
-            ["customerName"] = "Test Customer", ["customerCompany"] = "Test Trading", ["licenseType"] = type,
-            ["issuedAt"] = issued.ToString("O"), ["startsAt"] = issued.ToString("O"), ["graceDays"] = graceDays,
-            ["modules"] = new JsonArray((modules ?? new[] { "*" }).Select(m => (JsonNode)m!).ToArray()),
+            ["formatVersion"] = 1,
+            ["licenseId"] = Guid.NewGuid().ToString("N"),
+            ["productId"] = product,
+            ["customerId"] = "C000001",
+            ["licenseType"] = expires is null ? "Lifetime" : type,
+            ["issuedAtUtc"] = D(issued),
+            ["notBeforeUtc"] = D(issued),
+            ["expiresAtUtc"] = expires is { } e ? D(e) : null,
+            ["deviceId"] = installationId,
+            ["deviceLimit"] = maxDevices ?? 50,
+            ["branchLimit"] = maxBranches ?? 50,
+            ["userLimit"] = maxUsers ?? 50,
+            ["modules"] = new JsonArray((modules ?? new[] { "pos", "sales", "quotations", "purchases", "inventory", "accounting" }).Select(m => (JsonNode)m!).ToArray()),
+            ["graceDays"] = graceDays,
         };
-        if (expires is { } e) o["expiresAt"] = e.ToString("O");
-        if (maxUsers is { } u) o["maxUsers"] = u;
-        if (maxDevices is { } d) o["maxDevices"] = d;
-        if (maxBranches is { } b) o["maxBranches"] = b;
-        return o;
     }
 
-    public string Envelope(JsonObject claims, bool der = false)
+    public string Envelope(JsonObject claims)
     {
         var payload = Encoding.UTF8.GetBytes(claims.ToJsonString());
-        var sig = Key.SignData(payload, HashAlgorithmName.SHA256, der ? DSASignatureFormat.Rfc3279DerSequence : DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
-        return JsonSerializer.Serialize(new { alg = "ES256", payload = Convert.ToBase64String(payload), signature = Convert.ToBase64String(sig) });
-    }
-
-    public string Jws(JsonObject claims)
-    {
-        var h = Base64Url.Encode(Encoding.UTF8.GetBytes("{\"alg\":\"ES256\",\"typ\":\"SLMLIC\"}"));
-        var p = Base64Url.Encode(Encoding.UTF8.GetBytes(claims.ToJsonString()));
-        var sig = Key.SignData(Encoding.ASCII.GetBytes(h + "." + p), HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
-        return h + "." + p + "." + Base64Url.Encode(sig);
+        var sig = Key.SignData(payload, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+        return JsonSerializer.Serialize(new
+        {
+            formatVersion = 1, algorithm = "ES256", keyId = KeyId,
+            payloadBase64 = Convert.ToBase64String(payload), signatureBase64 = Convert.ToBase64String(sig),
+        }, new JsonSerializerOptions { WriteIndented = true });
     }
 }
 
@@ -69,12 +75,18 @@ public sealed class TestApp : IAsyncDisposable
 
     private TestApp(string db, string dataRoot, TestIssuer issuer) { DbName = db; DataRoot = dataRoot; Issuer = issuer; }
 
-    public static async Task<TestApp> CreateAsync(TestIssuer? issuer = null, string? reuseDb = null, string? reuseDataRoot = null)
+    public static async Task<TestApp> CreateAsync(TestIssuer? issuer = null, string? reuseDb = null, string? reuseDataRoot = null,
+        string? publicKeyPem = null, string? installationSeed = null)
     {
         var db = reuseDb ?? "sbh_t_" + Guid.NewGuid().ToString("N")[..12];
         var root = reuseDataRoot ?? Directory.CreateTempSubdirectory("sbh-test-").FullName;
         issuer ??= new TestIssuer();
-        await File.WriteAllTextAsync(Path.Combine(root, "test-publickey.pem"), issuer.PublicPem);
+        await File.WriteAllTextAsync(Path.Combine(root, "test-publickey.pem"), publicKeyPem ?? issuer.PublicPem);
+        if (installationSeed is not null)
+        {
+            Directory.CreateDirectory(Path.Combine(root, "license"));
+            await File.WriteAllTextAsync(Path.Combine(root, "license", "installation.json"), JsonSerializer.Serialize(new { seed = installationSeed, createdAt = DateTime.UtcNow }));
+        }
         var app = new TestApp(db, root, issuer);
         app.Start();
         await app.Client().GetAsync("/api/health");

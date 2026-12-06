@@ -26,8 +26,10 @@ public class LicenseService(IServiceScopeFactory scopes, AppPaths paths, IMemory
     private byte[]? _clockKey;
     private readonly SemaphoreSlim _lock = new(1, 1);
 
-    public const string FormatNote =
-        "License file layout adapters are provisional: the Smart License Manager Pro source/SDK was not available to confirm the exact .slmlic format.";
+    /// <summary>Shown on the License page: the file format read and the SLM key ID of the installed public key.</summary>
+    public string FormatNote => Verifier.KeyId is { } k
+        ? $"Reads Smart License Manager Pro license files (format version 1, ES256). Trusted signing key ID: {k}."
+        : "Reads Smart License Manager Pro license files (format version 1, ES256). No public key is installed.";
 
     /// <summary>Time source; replaceable in tests.</summary>
     public Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.UtcNow;

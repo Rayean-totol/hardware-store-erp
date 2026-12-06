@@ -36,7 +36,7 @@ cd ../backend && dotnet test                 # needs a local PostgreSQL test rol
 
 ## Open items before commercial release
 
-1. **Smart License Manager Pro:** the SLM SDK/`SLM.Licensing.dll`, the real `publickey.pem` and SLM's Installation-ID algorithm were not available. The license file layouts are provisional adapters. Put the real public key in `installer/keys/publickey.pem` and confirm the format (LICENSE_GUIDE.md §1).
+1. **Smart License Manager Pro:** since 1.0.2 the exact SLM v1.0.x license format is implemented and tested with files produced by SLM's own code and a test key (LICENSE_GUIDE.md §1). Still to do: test with a license signed by your real SLM key, and embed your real public key at build time (`installer/keys/publickey.pem`).
 2. **Windows validation:** the installer, services and Server Manager were built but not run on Windows (TEST_RESULTS.md §5).
 3. **Visual C++ runtime:** add `installer/redist/vc_redist.x64.exe` to bundle it. Otherwise setup asks the user to install it.
 4. **Not implemented:** OCR of purchase invoices, ZATCA phase-2 e-invoicing (the product is not ZATCA-certified), online license revocation.

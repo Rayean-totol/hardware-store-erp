@@ -1,6 +1,6 @@
 # Smart Business Hub Web Pro: Installation Guide
 
-Version 1.0.1 · Windows 10/11 (64-bit) or Windows Server 2019+
+Version 1.0.2 · Windows 10/11 (64-bit) or Windows Server 2019+
 
 ## 1. Before you start
 
@@ -64,6 +64,7 @@ See **LICENSE_GUIDE.md** for expiry, renewal and limits.
 Run the new `SmartBusinessHubWebPro-Setup.exe` over the existing installation.
 
 - Setup detects the existing configuration, stops the services, replaces the program files and starts the services again.
+- A license public key installed by hand in `app\license\` is kept. A copy is also saved in `ProgramData\SmartBusinessHubWebPro\license\program-license-backup\`. The Installation ID and the activated license stay the same.
 - **All data and settings are kept.** The database is not re-created.
 - If the new version changes the database schema, the server first takes an automatic **pre-upgrade backup** (`backups\sbh-backup-…-pre_upgrade.zip`). Then it applies additive migrations. If that backup fails, the upgrade stops and the data is left unchanged.
 
@@ -93,7 +94,9 @@ Use **Settings → Apps → Smart Business Hub Web Pro → Uninstall**, or the S
 | "Installed, but the web server has not answered yet" | It may still be starting. Wait a minute and open **Server Manager**. If it stays stopped, see `logs\server-*.log` and `logs\install-latest.log`. |
 | Port already used | Setup picks the next free port. To change it later: **Server Manager → Network settings**. |
 | Other devices cannot connect | See **MOBILE_LAN_GUIDE.md**. |
-| "Public key missing" on the License page | The installer was built without the vendor's license public key. Install a build made with `installer/keys/publickey.pem` (see BUILD_AND_DEPLOY.md). |
+| "Public key missing" on the License page | The installer was built without the vendor's license public key. Either install a build made with `installer/keys/publickey.pem` (see BUILD_AND_DEPLOY.md), or copy the `publickey.pem` exported from Smart License Manager Pro (Integration SDK page) to `C:\Program Files\Smart Business Hub Web Pro\app\license\publickey.pem` and restart the `SBHWebPro` service. Setup keeps that file during upgrades. |
+| "The license signature is not valid … signed with key ID X, but this installation trusts key ID Y" | The license was issued by an SLM installation with a different signing key than the installed `publickey.pem`. Export `publickey.pem` from the SLM that issued the license, or issue the license again from the matching SLM. |
+| "This license is bound to device '…', not to this installation" | In SLM, the license's Device ID must be this PC's **Installation ID** (Administration → License). Issue a replacement with the correct Device ID. |
 
 Files and folders:
 

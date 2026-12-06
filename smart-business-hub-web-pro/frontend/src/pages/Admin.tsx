@@ -340,7 +340,7 @@ export function License() {
             {s.licenseId && <tr><th>{t('lic.limits')}</th><td>{t('lic.users')}: {lim(s.maxUsers)} · {t('lic.devices')}: {lim(s.maxDevices)} · {t('lic.branches')}: {lim(s.maxBranches)}</td></tr>}
             {s.supportContact && <tr><th>{t('lic.support')}</th><td>{s.supportContact}</td></tr>}
           </tbody></table>
-          {!s.publicKeyInstalled && <Alert kind="err">{s.formatNote}</Alert>}
+          {s.publicKeyInstalled ? <p className="muted small">{s.formatNote}</p> : <Alert kind="err">{s.formatNote}</Alert>}
         </div>
         <div className="card stack">
           <h2 style={{ margin: 0 }}>{s.licenseId ? t('lic.renew') : t('lic.title')}</h2>

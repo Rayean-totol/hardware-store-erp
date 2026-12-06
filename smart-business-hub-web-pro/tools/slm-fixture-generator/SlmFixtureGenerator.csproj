@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test tool only. Issues .slmlic files with Smart License Manager Pro's OWN code and a throw-away TEST key.
+       See README.md for how to run it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>CA1416</NoWarn>
+    <SlmSource Condition="'$(SlmSource)' == ''">$(MSBuildThisFileDirectory)../../../../smart-license-manager-pro</SlmSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(SlmSource)/src/SLM.Data/SLM.Data.csproj" />
+  </ItemGroup>
+</Project>

@@ -14,13 +14,14 @@ public sealed record LicenseClaims
 {
     public required string LicenseId { get; init; }
     public required string ProductId { get; init; }
+    /// <summary>The installation/device the license is bound to (SLM deviceId). Null: not bound to a device.</summary>
     public string? InstallationId { get; init; }
     public string? DeviceName { get; init; }
     public required string CustomerName { get; init; }
     public string? CustomerCompany { get; init; }
     public string? CustomerEmail { get; init; }
     public string? CustomerPhone { get; init; }
-    /// <summary>trial, monthly, yearly, lifetime or custom.</summary>
+    /// <summary>SLM license type as issued: Trial1Day, Trial7Days, Trial15Days, Month1, Month3, Month6, Year1, Lifetime or Custom.</summary>
     public required string LicenseType { get; init; }
     public DateTimeOffset IssuedAt { get; init; }
     public DateTimeOffset StartsAt { get; init; }
@@ -32,13 +33,18 @@ public sealed record LicenseClaims
     public int? MaxDevices { get; init; }
     public int GraceDays { get; init; }
 
+    /// <summary>
+    /// Module permission. An empty module list (the SLM product has no modules configured) means the whole product.
+    /// Otherwise the module key must be listed (case-insensitive), or "*" / "all" must be listed.
+    /// </summary>
     public bool AllowsModule(string module) =>
-        Modules.Any(m => m == "*" || m.Equals("all", StringComparison.OrdinalIgnoreCase)
-                         || m.Equals(module, StringComparison.OrdinalIgnoreCase));
+        Modules.Count == 0
+        || Modules.Any(m => m == "*" || m.Equals("all", StringComparison.OrdinalIgnoreCase)
+                            || m.Equals(module, StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>A parsed license file: the exact bytes that were signed, the signature and the claims.</summary>
-public sealed record LicenseEnvelope(byte[] SignedBytes, byte[] Signature, string Algorithm, LicenseClaims Claims, string FormatName);
+public sealed record LicenseEnvelope(byte[] SignedBytes, byte[] Signature, string Algorithm, LicenseClaims Claims, string FormatName, string KeyId = "");
 
 public enum LicenseStatus
 {

@@ -14,20 +14,25 @@ public sealed class LicenseVerifier
 
     public LicenseVerifier(string? publicKeyPem, IEnumerable<ILicenseFormat>? formats = null)
     {
-        _formats = (formats ?? new ILicenseFormat[] { new JsonEnvelopeLicenseFormat(), new JwsCompactLicenseFormat() }).ToList();
+        _formats = (formats ?? new ILicenseFormat[] { new SlmLicenseFileFormat() }).ToList();
         if (string.IsNullOrWhiteSpace(publicKeyPem)) return;
         var key = ECDsa.Create();
         key.ImportFromPem(publicKeyPem);
         if (key.KeySize != 256) throw new ArgumentException("The verification key must be an ECDSA P-256 public key.");
         _publicKey = key;
+        KeyId = SlmKeyId.Compute(key);
     }
 
     public bool HasPublicKey => _publicKey is not null;
 
+    /// <summary>SLM key ID of the installed public key, or null when none is installed.</summary>
+    public string? KeyId { get; }
+
     public LicenseEnvelope Parse(string text)
     {
+        text = text.Trim().TrimStart('\uFEFF');
         if (string.IsNullOrWhiteSpace(text)) throw new LicenseFormatException("License file is empty.");
-        var format = _formats.FirstOrDefault(f => f.CanRead(text)) ?? throw new LicenseFormatException("Unknown license file layout.");
+        var format = _formats.FirstOrDefault(f => f.CanRead(text)) ?? throw new LicenseFormatException("This is not a Smart License Manager Pro license file.");
         return format.Parse(text);
     }
 
@@ -35,12 +40,10 @@ public sealed class LicenseVerifier
     {
         if (_publicKey is null) return false;
         if (!string.Equals(env.Algorithm, ProductInfo.Algorithm, StringComparison.Ordinal)) return false;
-        // ES256 signatures are 64-byte r||s (IEEE P1363); also accept DER-encoded signatures.
-        if (env.Signature.Length == 64)
-            return _publicKey.VerifyData(env.SignedBytes, env.Signature, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+        // SLM signs with IEEE P1363 (r||s, 64 bytes), exactly as SLM's own LicenseVerifier checks it.
         try
         {
-            return _publicKey.VerifyData(env.SignedBytes, env.Signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+            return _publicKey.VerifyData(env.SignedBytes, env.Signature, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
         }
         catch (CryptographicException) { return false; }
     }
@@ -56,16 +59,25 @@ public sealed class LicenseVerifier
         try { env = Parse(text); }
         catch (LicenseFormatException ex) { return new(LicenseStatus.Malformed, null, ex.Message, null); }
 
+        if (!string.Equals(env.Algorithm, ProductInfo.Algorithm, StringComparison.Ordinal))
+            return new(LicenseStatus.Malformed, null, $"Unsupported signature algorithm '{env.Algorithm}'. Expected {ProductInfo.Algorithm}.", null);
+
         if (!VerifySignature(env))
-            return new(LicenseStatus.InvalidSignature, null, "The license signature is not valid. The file was modified or not issued for this software.", null);
+        {
+            var keyNote = env.KeyId.Length > 0 && !string.Equals(env.KeyId, KeyId, StringComparison.OrdinalIgnoreCase)
+                ? $" It was signed with key ID {env.KeyId}, but this installation trusts key ID {KeyId}."
+                : "";
+            return new(LicenseStatus.InvalidSignature, null, "The license signature is not valid. The file was modified or not issued with this software's signing key." + keyNote, null);
+        }
 
         var c = env.Claims;
         if (!string.Equals(c.ProductId, ProductInfo.ProductId, StringComparison.Ordinal))
             return new(LicenseStatus.WrongProduct, c, $"This license is for product '{c.ProductId}', not {ProductInfo.ProductId}.", null);
 
-        if (string.IsNullOrWhiteSpace(c.InstallationId)
-            || !string.Equals(Normalize(c.InstallationId), Normalize(installationId), StringComparison.Ordinal))
-            return new(LicenseStatus.WrongInstallation, c, "This license was issued for a different installation/device.", null);
+        // SLM: a license with a device ID is bound to that device; without one it is not device-bound.
+        if (!string.IsNullOrWhiteSpace(c.InstallationId)
+            && !string.Equals(Normalize(c.InstallationId), Normalize(installationId), StringComparison.Ordinal))
+            return new(LicenseStatus.WrongInstallation, c, $"This license is bound to device '{c.InstallationId}', not to this installation ({installationId}).", null);
 
         if (lastSeenUtc is { } last && now < last - ClockTolerance)
             return new(LicenseStatus.ClockRollback, c, "The system clock is earlier than a time already recorded by this installation. Correct the date and time.", null);
@@ -74,7 +86,7 @@ public sealed class LicenseVerifier
             return new(LicenseStatus.NotYetValid, c, $"This license starts on {c.StartsAt:yyyy-MM-dd}.", null);
 
         if (c.ExpiresAt is null)
-            return new(LicenseStatus.Valid, c, "License is active (no expiry).", null);
+            return new(LicenseStatus.Valid, c, "Lifetime license (no expiry).", null);
 
         var remaining = (int)Math.Ceiling((c.ExpiresAt.Value - now).TotalDays);
         if (now <= c.ExpiresAt.Value)

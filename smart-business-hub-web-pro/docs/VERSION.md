@@ -3,8 +3,8 @@
 | Item | Value |
 |---|---|
 | Product | Smart Business Hub Web Pro |
-| Version | **1.0.1** (`backend/Directory.Build.props`) |
-| Release date | 2026-12-05 (1.0.1: 2026-12-05) |
+| Version | **1.0.2** (`backend/Directory.Build.props`) |
+| Release date | 2026-12-06 (1.0.1 and 1.0.0: 2026-12-05) |
 | License product ID | SBH-001 (Smart License Manager Pro, `.slmlic`, ES256) |
 | Installer | `SmartBusinessHubWebPro-Setup.exe` (NSIS 3, x64), with a `.sha256` checksum next to it |
 | Database schema | EF Core migration `20261205195520_InitialSchema` |
@@ -19,6 +19,25 @@
 | Frontend | React 18.3.1, TypeScript 5.6.3, Vite 5.4.11 (installable PWA) |
 | Server Manager | .NET 8 Windows Forms (`SBHWebProManager.exe`) |
 | Languages | English, Arabic (RTL), Bangla |
+
+## 1.0.2: Smart License Manager Pro license compatibility
+
+**Problem in 1.0.1:** activating a license issued by Smart License Manager Pro v1.0.2 failed with "License file could not be read."
+
+**Root cause:**
+- SLM writes `{formatVersion, algorithm, keyId, payloadBase64, signatureBase64}`, but Web Pro looked for `payload`, `signature` and `alg`.
+- The claim names also differed. For example, SLM uses `issuedAtUtc` and `notBeforeUtc` where Web Pro expected `issuedAt` and `startsAt`, and SLM writes `expiresAtUtc`, `deviceId` and `userLimit`/`branchLimit`/`deviceLimit`.
+- Web Pro also required a device binding that SLM treats as optional.
+
+**Changes** (licensing only, see LICENSE_GUIDE.md §1):
+- Reads SLM license files exactly. The file layout, signed bytes, ES256 P1363 signature, `keyId` and payload claim names follow the SLM source.
+- The provisional layouts that SLM never produces were removed. The signature is always verified, over the exact signed bytes, before any claim is used.
+- Lifetime licenses (`expiresAtUtc: null`), SLM license types, grace days and limits are supported.
+- Device binding follows SLM's rule: `deviceId` = Web Pro Installation ID; no `deviceId` = not device-bound.
+- Module permissions come from SLM's `modules`, without regard to letter case. An empty list means the whole product.
+- If a license was signed with a different SLM key, the error names both key IDs. The License page shows the trusted key ID.
+- Setup keeps a hand-installed public key (`app\license\publickey.pem`) when it upgrades.
+- The Installation ID algorithm, the installation seed, the database, settings and business data are unchanged. The upgrade runs no database migration.
 
 ## 1.0.1: installer fix
 
@@ -59,7 +78,7 @@ No changes to application features, licensing or data formats.
 ## Known limitations
 
 See TEST_RESULTS.md §5 and LICENSE_GUIDE.md §1. In short:
-- SLM integration is not verified against real SLM files.
+- SLM compatibility is tested with files produced by SLM's own code and a test key. It has not yet been tested with licenses signed by the real vendor key.
 - No OCR.
 - No ZATCA phase 2.
 - No online license revocation.

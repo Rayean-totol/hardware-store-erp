@@ -33,7 +33,7 @@ SetCompressorDictSize 64
 !macroend
 
 !ifndef VERSION
-  !define VERSION "1.0.1"
+  !define VERSION "1.0.2"
 !endif
 !ifndef STAGE
   !define STAGE "stage"
@@ -86,6 +86,7 @@ Var AppPort
 Var Lan
 Var PortField
 Var LanBox
+Var KeptLicense
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${STAGE}\docs\LICENSE-NOTICES.txt"
@@ -223,6 +224,24 @@ Section "Install"
   ; Last resort: end only processes whose program file is inside THIS product's folder (never other PostgreSQL / SQL Server).
   nsExec::ExecToLog /TIMEOUT=60000 `${PS} "$$d = '$INSTDIR\'; Get-Process -Name postgres,pg_ctl,SmartBusinessHub.Api -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and $$_.Path.StartsWith($$d, [System.StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue"`
   Sleep 2000
+  ; The license PUBLIC key may have been installed by hand next to the server (app\license\publickey.pem).
+  ; Keep that folder across the upgrade: copy it aside, replace the program files, then put it back.
+  InitPluginsDir
+  StrCpy $KeptLicense "0"
+  ${If} ${FileExists} "$INSTDIR\app\license\*.*"
+    CreateDirectory "$PLUGINSDIR\keep-license"
+    CopyFiles /SILENT "$INSTDIR\app\license\*.*" "$PLUGINSDIR\keep-license"
+    CreateDirectory "$DataRoot\license\program-license-backup"
+    CopyFiles /SILENT "$INSTDIR\app\license\*.*" "$DataRoot\license\program-license-backup"
+    ${If} ${FileExists} "$INSTDIR\app\license\publickey.pem"
+    ${AndIfNot} ${FileExists} "$PLUGINSDIR\keep-license\publickey.pem"
+      !insertmacro SetupLog "ERROR: could not copy the installed license public key aside. Nothing was replaced."
+      MessageBox MB_ICONSTOP "Setup could not keep a copy of the installed license public key:$\r$\n$INSTDIR\app\license\publickey.pem$\r$\n$\r$\nNothing was changed. Close other programs and run setup again."
+      Abort
+    ${EndIf}
+    StrCpy $KeptLicense "1"
+    !insertmacro SetupLog "Kept the installed license folder app\license (copy also in $DataRoot\license\program-license-backup)."
+  ${EndIf}
   ; Program folders hold no business data (that lives in $DataRoot); replace them cleanly.
   RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\manager"
@@ -230,6 +249,11 @@ Section "Install"
   !insertmacro SetupLog "Copying program files..."
   SetOutPath "$INSTDIR\app"
   File /r "${STAGE}\app\*.*"
+  ${If} $KeptLicense == "1"
+    CreateDirectory "$INSTDIR\app\license"
+    CopyFiles /SILENT "$PLUGINSDIR\keep-license\*.*" "$INSTDIR\app\license"
+    !insertmacro SetupLog "Restored app\license (license public key) after the upgrade."
+  ${EndIf}
   SetOutPath "$INSTDIR\manager"
   File /r "${STAGE}\manager\*.*"
   ; PostgreSQL binaries go in a folder per major version, so an upgrade bundling a newer major never breaks an existing data folder.

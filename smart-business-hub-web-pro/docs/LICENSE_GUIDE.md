@@ -7,28 +7,79 @@
 | License file | `.slmlic`, issued by **Smart License Manager Pro** |
 | Signature | ECDSA P-256 (**ES256**), verified with the vendor's **public** key (`publickey.pem`) |
 
-## 1. Integration status: read this first
+## 1. Smart License Manager Pro format (since 1.0.2)
 
-The Smart License Manager Pro source code, `SLM.Licensing.dll`, the real `publickey.pem` and SLM's Installation-ID algorithm were **not available** while this version was built. Therefore:
+Since version 1.0.2, Web Pro reads the license files written by **Smart License Manager Pro v1.0.x** exactly as they are. The format was taken from the SLM source (`Rayean-totol/smart-license-manager-pro`, `src/SLM.Licensing` and `src/SLM.Data/LicenseService.cs`).
 
-- The verifier implements standard **ES256 (ECDSA P-256 / SHA-256)** signature checking. It accepts two common layouts, which are **provisional adapters**, not a confirmed SLM format:
-  1. JSON envelope: `{"alg":"ES256","payload":"<base64 JSON claims>","signature":"<base64 64-byte r||s>"}`;
-  2. JWS compact: `header.payload.signature` (base64url).
-- The claim names it reads are `licenseId, productId, installationId, deviceName, customerName, customerCompany, customerEmail, customerPhone, licenseType, issuedAt, startsAt, expiresAt, modules, maxUsers, maxBranches, maxDevices, graceDays`.
-- The Installation ID is computed by this app: SHA-256 of product ID, Windows MachineGuid and a per-installation seed, shown as `XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`.
+**License file** (`.slmlic`, camelCase JSON):
 
-**This integration has not been verified against real Smart License Manager Pro output.** Before selling, a developer must:
+```json
+{
+  "formatVersion": 1,
+  "algorithm": "ES256",
+  "keyId": "DD26C90C7FEF6A27",
+  "payloadBase64": "<Base64 of the UTF-8 JSON payload>",
+  "signatureBase64": "<Base64 of the 64-byte ECDSA P-256 r||s signature>"
+}
+```
 
-1. Copy the real `publickey.pem` to `installer/keys/publickey.pem` and rebuild the installer. The key is **embedded at build time**, so it cannot be swapped on a customer PC.
-2. Compare a real `.slmlic` with the adapters in `backend/src/SmartBusinessHub.Licensing/LicenseFormats.cs`. If SLM uses a different layout or claim names, change only `SlmClaimMapper` and/or add an `ILicenseFormat` adapter. Nothing else depends on the layout.
-3. If SLM computes its own Installation ID / fingerprint, replace `InstallationId.Compute` so that both agree.
-4. If `SLM.Licensing.dll` must be used, reference it from `SmartBusinessHub.Licensing` and call it from `LicenseVerifier.Verify`. The rest of the application only uses `LicenseVerificationResult`.
-5. Run the licensing tests (`dotnet test`) with real sample licenses: valid, expired, wrong product, tampered.
+- **Signature:** ECDSA P-256 with SHA-256, IEEE P1363 (64 bytes), over the **exact decoded payload bytes**, just like SLM's own `LicenseVerifier`. The payload is trusted only after the signature has verified.
+- **Rejected:** any other `algorithm`, any other `formatVersion`, a modified payload, and a file signed by another key. When the key differs, the error message shows both key IDs.
+- **`keyId`:** the first 16 hex characters of SHA-256 over the public key, as SLM computes it. The License page shows the key ID this installation trusts ("Trusted signing key ID"). Compare it with the key ID shown by SLM.
+
+**Payload claims and how Web Pro uses them:**
+
+| SLM claim | Use in Web Pro |
+|---|---|
+| `productId` | Must be **`SBH-001`**. This is the *Product code* of the product in SLM. |
+| `licenseId` | Recorded with the activation. |
+| `customerId` | Shown as the customer (SLM's customer code, e.g. `C000012`). SLM does not put the customer's name in the license. |
+| `licenseType` | Shown as issued: `Trial1Day`, `Trial7Days`, `Trial15Days`, `Month1`, `Month3`, `Month6`, `Year1`, `Lifetime` or `Custom`. |
+| `issuedAtUtc`, `notBeforeUtc` | The license is not valid before `notBeforeUtc`. |
+| `expiresAtUtc` | `null` means a **lifetime** license that never expires. |
+| `graceDays` | Days after expiry during which work continues, with a warning. |
+| `deviceId` | If set, the license works only on the installation with that **Installation ID**. If empty, the license is not bound to a device (SLM's rule). |
+| `userLimit`, `branchLimit`, `deviceLimit` | Maximum active users, branches and signed-in devices (browsers, phones, PCs). See §4. |
+| `modules` | Module permissions, see §2. |
+
+### Issuing a license for Web Pro in Smart License Manager Pro
+
+1. **Products:** create the product with Product code **`SBH-001`**. In its Modules field enter the modules to sell, separated by commas, for example `pos, sales, quotations, purchases, inventory, accounting`. You can also enter `*` for everything, or leave the field empty.
+2. **Integration SDK:** export `publickey.pem`. Web Pro needs this public key; the private key always stays in SLM.
+3. **Generate License:** in *Device ID*, paste the customer's **Installation ID** from Web Pro (**Administration → License**, e.g. `CADJ-9UKL-G9PR-SFYE-R857-3X3F`). Choose the type (for example *Lifetime*) and the limits. Save the `.slmlic` file.
+4. In Web Pro, upload the file under **Administration → License** and click **Activate**.
+
+### Installation ID
+
+The Installation ID is computed by Web Pro as before: SHA-256 of the product ID, the Windows MachineGuid and a random per-installation seed (`C:\ProgramData\SmartBusinessHubWebPro\license\installation.json`). It is shown as `XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`. The 1.0.2 algorithm and the seed are unchanged, so **existing Installation IDs stay the same** after the upgrade. Matching ignores letter case, spaces and dashes.
+
+### Public key
+
+- A key **embedded at build time** (`installer/keys/publickey.pem`) is used first.
+- Otherwise the server reads `C:\Program Files\Smart Business Hub Web Pro\app\license\publickey.pem` (admin-only folder).
+- Setup 1.0.2 **keeps that file** during an upgrade. It also saves a copy in `C:\ProgramData\SmartBusinessHubWebPro\license\program-license-backup\`.
+
+### What was tested
+
+- The tests use license files produced by **SLM's own code**: `SLM.Data.LicenseService.Issue`/`ApplyRenewal` → `SLM.Licensing.LicenseSigner`, signed with a **test** key. Those files are in `backend/tests/SmartBusinessHub.Tests/Fixtures/slm`, and the generator is in `tools/slm-fixture-generator`.
+- For every file, Web Pro gives the same verdict as SLM's own `LicenseVerifier`.
+- See TEST_RESULTS.md. Licenses signed with your real SLM key could not be tested here, because that key is (correctly) not available.
 
 ## 2. How enforcement works
 
 - **The server decides.** Every business transaction is checked on the server: sale, return, purchase, payment, expense, stock adjustment or transfer, journal entry, document creation, import, and so on. Hiding buttons in the browser is only a convenience; editing the web page cannot bypass the license.
-- Each module (`pos`, `purchases`, `accounting`, `hardware`, …) must also be allowed by the license (`modules`, or `"*"` for all).
+- **Module permissions.** Each protected operation belongs to one module, and the license's `modules` list must allow it. Names are matched without regard to letter case.
+
+  | Module key | Protects |
+  |---|---|
+  | `pos` | POS sales |
+  | `sales` | Sales returns and sales documents |
+  | `quotations` | Quotations, proforma invoices, converting a quotation to a sale |
+  | `purchases` | Purchases and purchase returns |
+  | `inventory` | Stock adjustments, transfers and stock counts |
+  | `accounting` | Journal entries, payments, expenses, daily cash closing |
+
+  `*` or `all` allows every module. An **empty** module list (no modules entered for the product in SLM) also means the whole product. A module that is not listed is refused **by the server** with "The '<module>' module is not included in your license."
 - **The private signing key is never part of this software or its installer.** The build script refuses a key file that contains `PRIVATE KEY`.
 
 | License state | What users can do |
@@ -48,11 +99,11 @@ The dashboard and the top bar show the license state and the **days remaining**.
 
 ## 4. LAN limits
 
-| Claim | Enforced when |
+| SLM claim | Enforced when |
 |---|---|
-| `maxUsers` | Creating or re-activating a user beyond the limit is refused. |
-| `maxDevices` | A new browser/device signing in beyond the limit is refused. Administrators can remove old devices under **Users → Devices**. |
-| `maxBranches` | Creating or activating a branch beyond the limit is refused. |
+| `userLimit` | Creating or re-activating a user beyond the limit is refused. |
+| `deviceLimit` | A new browser/device signing in beyond the limit is refused. Administrators can remove old devices under **Users → Devices**. SLM's default is **1**, so set it to the number of PCs, phones and tablets that will use the system. |
+| `branchLimit` | Creating or activating a branch beyond the limit is refused. |
 
 ## 5. Revocation
 

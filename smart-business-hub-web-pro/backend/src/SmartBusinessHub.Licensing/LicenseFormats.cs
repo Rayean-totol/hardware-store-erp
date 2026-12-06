@@ -1,17 +1,11 @@
+using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
 namespace SmartBusinessHub.Licensing;
 
-/// <summary>
-/// Reads one on-disk layout of a .slmlic file.
-///
-/// IMPORTANT: The real Smart License Manager Pro (SLM) source, SDK and SLM.Licensing.dll were NOT
-/// available when this was written. The two layouts below are PROVISIONAL adapters based only on the
-/// facts that were given (ECDSA P-256 / ES256 signatures, a PEM public key, a .slmlic extension).
-/// Before production use, compare them with the SLM source and adjust <see cref="SlmClaimMapper"/>
-/// and/or add an adapter for the real layout. Nothing else in the application depends on the layout.
-/// </summary>
+/// <summary>Reads one on-disk layout of a .slmlic file.</summary>
 public interface ILicenseFormat
 {
     string Name { get; }
@@ -19,128 +13,139 @@ public interface ILicenseFormat
     LicenseEnvelope Parse(string text);
 }
 
-/// <summary>JWS compact serialization: base64url(header).base64url(payload).base64url(signature).</summary>
-public sealed class JwsCompactLicenseFormat : ILicenseFormat
+/// <summary>
+/// The license file written by Smart License Manager Pro (SLM) v1.0.x, format version 1.
+///
+/// Matches the SLM source (Rayean-totol/smart-license-manager-pro, src/SLM.Licensing):
+/// <code>
+/// LicenseFile    { formatVersion: 1, algorithm: "ES256", keyId, payloadBase64, signatureBase64 }   (camelCase JSON)
+/// payloadBase64  = standard Base64 of the UTF-8 JSON of LicensePayload, serialized ONCE by LicenseSigner.
+/// signatureBase64 = Base64 of the ECDSA P-256 / SHA-256 signature over exactly those payload bytes,
+///                  IEEE P1363 (r||s, 64 bytes).
+/// LicensePayload { formatVersion, licenseId, productId, customerId, licenseType, issuedAtUtc, notBeforeUtc,
+///                  expiresAtUtc (null = lifetime), deviceId (null = not device-bound),
+///                  deviceLimit, branchLimit, userLimit, modules[], graceDays }
+/// keyId          = first 16 hex characters of SHA-256 over the public key's SubjectPublicKeyInfo (SLM Host.ComputeKeyId).
+/// </code>
+/// The signature is always checked over the decoded payload bytes; nothing in the payload is trusted before that.
+/// </summary>
+public sealed class SlmLicenseFileFormat : ILicenseFormat
 {
-    public string Name => "jws-compact";
+    public const int SupportedFormatVersion = 1;
+    public string Name => "slm-v1";
 
     public bool CanRead(string text)
     {
-        var t = text.Trim();
-        return !t.StartsWith('{') && t.Count(c => c == '.') == 2;
+        var t = text.TrimStart();
+        return t.StartsWith('{') && t.Contains("payloadBase64", StringComparison.OrdinalIgnoreCase);
     }
 
     public LicenseEnvelope Parse(string text)
     {
-        var parts = text.Trim().Split('.');
-        if (parts.Length != 3) throw new LicenseFormatException("License is not a three-part signed token.");
-        try
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(text); }
+        catch (JsonException ex) { throw new LicenseFormatException("License file is not valid JSON.", ex); }
+
+        using (doc)
         {
-            var header = JsonDocument.Parse(Base64Url.Decode(parts[0]));
-            var alg = header.RootElement.TryGetProperty("alg", out var a) ? a.GetString() ?? "" : "";
-            var payload = Base64Url.Decode(parts[1]);
-            var signature = Base64Url.Decode(parts[2]);
-            var claims = SlmClaimMapper.Map(JsonDocument.Parse(payload).RootElement);
-            return new LicenseEnvelope(Encoding.ASCII.GetBytes(parts[0] + "." + parts[1]), signature, alg, claims, Name);
-        }
-        catch (LicenseFormatException) { throw; }
-        catch (Exception ex) { throw new LicenseFormatException("License token could not be read.", ex); }
-    }
-}
-
-/// <summary>JSON envelope: { "payload": base64(JSON claims), "signature": base64(signature), "alg": "ES256" }.</summary>
-public sealed class JsonEnvelopeLicenseFormat : ILicenseFormat
-{
-    public string Name => "json-envelope";
-
-    public bool CanRead(string text) => text.TrimStart().StartsWith('{');
-
-    public LicenseEnvelope Parse(string text)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(text);
             var root = doc.RootElement;
-            var payloadB64 = root.GetProperty("payload").GetString() ?? throw new LicenseFormatException("Missing payload.");
-            var sigB64 = root.GetProperty("signature").GetString() ?? throw new LicenseFormatException("Missing signature.");
-            var alg = root.TryGetProperty("alg", out var a) ? a.GetString() ?? ProductInfo.Algorithm : ProductInfo.Algorithm;
-            var payload = Base64Url.DecodeAny(payloadB64);
-            var claims = SlmClaimMapper.Map(JsonDocument.Parse(payload).RootElement);
-            return new LicenseEnvelope(payload, Base64Url.DecodeAny(sigB64), alg, claims, Name);
+            if (root.ValueKind != JsonValueKind.Object) throw new LicenseFormatException("License file is not a Smart License Manager Pro license.");
+
+            var version = Json.Int(root, "formatVersion") ?? SupportedFormatVersion;
+            if (version != SupportedFormatVersion)
+                throw new LicenseFormatException($"License file format version {version} is not supported by this version (supported: {SupportedFormatVersion}).");
+
+            var algorithm = Json.Str(root, "algorithm") ?? throw new LicenseFormatException("License file has no algorithm.");
+            var keyId = Json.Str(root, "keyId") ?? "";
+            var payloadB64 = Json.Str(root, "payloadBase64") ?? throw new LicenseFormatException("License file has no payloadBase64.");
+            var signatureB64 = Json.Str(root, "signatureBase64") ?? throw new LicenseFormatException("License file has no signatureBase64.");
+
+            byte[] payload, signature;
+            try
+            {
+                payload = Convert.FromBase64String(payloadB64.Trim());
+                signature = Convert.FromBase64String(signatureB64.Trim());
+            }
+            catch (FormatException ex) { throw new LicenseFormatException("License encoding is invalid.", ex); }
+
+            // Claims are mapped here for convenience, but LicenseVerifier only uses them after the signature verified.
+            LicenseClaims claims;
+            try
+            {
+                using var p = JsonDocument.Parse(payload);
+                claims = SlmPayloadMapper.Map(p.RootElement);
+            }
+            catch (LicenseFormatException) { throw; }
+            catch (Exception ex) { throw new LicenseFormatException("License content could not be read.", ex); }
+
+            return new LicenseEnvelope(payload, signature, algorithm, claims, Name, keyId);
         }
-        catch (LicenseFormatException) { throw; }
-        catch (Exception ex) { throw new LicenseFormatException("License file could not be read.", ex); }
     }
 }
 
-/// <summary>Maps the claim names inside a license payload to <see cref="LicenseClaims"/>. Single place to adapt to SLM.</summary>
-public static class SlmClaimMapper
+/// <summary>Maps an SLM LicensePayload (camelCase JSON) to <see cref="LicenseClaims"/>.</summary>
+public static class SlmPayloadMapper
 {
     public static LicenseClaims Map(JsonElement p)
     {
-        string? S(params string[] names)
-        {
-            foreach (var n in names)
-                if (p.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String) return v.GetString();
-            return null;
-        }
-        int? I(params string[] names)
-        {
-            foreach (var n in names)
-                if (p.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number) return v.GetInt32();
-            return null;
-        }
-        DateTimeOffset? D(params string[] names)
-        {
-            foreach (var n in names)
-            {
-                if (!p.TryGetProperty(n, out var v)) continue;
-                if (v.ValueKind == JsonValueKind.Number) return DateTimeOffset.FromUnixTimeSeconds(v.GetInt64());
-                if (v.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(v.GetString(), System.Globalization.CultureInfo.InvariantCulture,
-                        System.Globalization.DateTimeStyles.AssumeUniversal, out var d)) return d;
-            }
-            return null;
-        }
+        if (p.ValueKind != JsonValueKind.Object) throw new LicenseFormatException("License content is empty.");
 
         var modules = new List<string>();
-        if (p.TryGetProperty("modules", out var m) && m.ValueKind == JsonValueKind.Array)
-            modules.AddRange(m.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!));
+        if (Json.Get(p, "modules") is { ValueKind: JsonValueKind.Array } m)
+            modules.AddRange(m.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String)
+                .Select(x => x.GetString()!.Trim()).Where(x => x.Length > 0));
 
-        var productId = S("productId") ?? throw new LicenseFormatException("License has no product ID.");
-        var issued = D("issuedAt") ?? throw new LicenseFormatException("License has no issue date.");
+        var issued = Json.Date(p, "issuedAtUtc") ?? throw new LicenseFormatException("License has no issue date.");
+        var deviceId = Json.Str(p, "deviceId");
         return new LicenseClaims
         {
-            LicenseId = S("licenseId") ?? throw new LicenseFormatException("License has no license ID."),
-            ProductId = productId,
-            InstallationId = S("installationId"),
-            DeviceName = S("deviceName"),
-            CustomerName = S("customerName") ?? "",
-            CustomerCompany = S("customerCompany"),
-            CustomerEmail = S("customerEmail"),
-            CustomerPhone = S("customerPhone"),
-            LicenseType = (S("licenseType") ?? "custom").ToLowerInvariant(),
+            LicenseId = Json.Str(p, "licenseId") ?? throw new LicenseFormatException("License has no license ID."),
+            ProductId = Json.Str(p, "productId") ?? throw new LicenseFormatException("License has no product ID."),
+            InstallationId = string.IsNullOrWhiteSpace(deviceId) ? null : deviceId.Trim(),
+            // SLM puts only the customer code (e.g. C000012) in the signed license, not the name.
+            CustomerName = Json.Str(p, "customerId") ?? "",
+            LicenseType = Json.Str(p, "licenseType") ?? "Custom",
             IssuedAt = issued,
-            StartsAt = D("startsAt") ?? issued,
-            ExpiresAt = D("expiresAt"),
+            StartsAt = Json.Date(p, "notBeforeUtc") ?? throw new LicenseFormatException("License has no start date."),
+            ExpiresAt = Json.Date(p, "expiresAtUtc"),
             Modules = modules,
-            MaxUsers = I("maxUsers"),
-            MaxBranches = I("maxBranches"),
-            MaxDevices = I("maxDevices"),
-            GraceDays = I("graceDays") ?? 0,
+            MaxUsers = Json.Int(p, "userLimit"),
+            MaxBranches = Json.Int(p, "branchLimit"),
+            MaxDevices = Json.Int(p, "deviceLimit"),
+            GraceDays = Math.Max(0, Json.Int(p, "graceDays") ?? 0),
         };
     }
 }
 
-public static class Base64Url
+/// <summary>SLM key identifier: first 16 upper-case hex characters of SHA-256(SubjectPublicKeyInfo).</summary>
+public static class SlmKeyId
 {
-    public static byte[] Decode(string s)
+    public static string Compute(ECDsa key) => Convert.ToHexString(SHA256.HashData(key.ExportSubjectPublicKeyInfo()))[..16];
+}
+
+/// <summary>Case-insensitive JSON property access (SLM writes camelCase; its sample reader is case-insensitive).</summary>
+internal static class Json
+{
+    public static JsonElement? Get(JsonElement o, string name)
     {
-        var t = s.Replace('-', '+').Replace('_', '/');
-        t = t.PadRight(t.Length + (4 - t.Length % 4) % 4, '=');
-        return Convert.FromBase64String(t);
+        if (o.TryGetProperty(name, out var v)) return v;
+        foreach (var prop in o.EnumerateObject())
+            if (string.Equals(prop.Name, name, StringComparison.OrdinalIgnoreCase)) return prop.Value;
+        return null;
     }
 
-    public static byte[] DecodeAny(string s) => Decode(s.Trim().TrimEnd('='));
+    public static string? Str(JsonElement o, string name) =>
+        Get(o, name) is { ValueKind: JsonValueKind.String } v ? v.GetString() : null;
 
-    public static string Encode(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    public static int? Int(JsonElement o, string name) =>
+        Get(o, name) is { ValueKind: JsonValueKind.Number } v && v.TryGetInt32(out var i) ? i : null;
+
+    /// <summary>System.Text.Json DateTime text. A value without an offset is UTC, as in SLM (all values are *Utc).</summary>
+    public static DateTimeOffset? Date(JsonElement o, string name)
+    {
+        if (Get(o, name) is not { ValueKind: JsonValueKind.String } v) return null;
+        if (DateTimeOffset.TryParse(v.GetString(), CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var d)) return d;
+        throw new LicenseFormatException($"License date '{name}' is invalid.");
+    }
 }
