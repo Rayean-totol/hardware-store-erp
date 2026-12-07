@@ -7,11 +7,12 @@ using SmartBusinessHub.Api.Domain;
 namespace SmartBusinessHub.Api.Services;
 
 public record ProductUnitDto(long UnitId, decimal Factor, decimal? SellingPrice, decimal? WholesalePrice);
+public record ProductOptionDto(string Kind, string Name, string? NameAr, decimal Price, bool Active = true);
 public record ProductDto(
     string? Sku, string NameEn, string? NameAr, string? NameBn, string? NameBanglish, string? Description, long? CategoryId, long? BrandId,
     long BaseUnitId, string? Size, string? Variant, decimal PurchasePrice, decimal SellingPrice, decimal WholesalePrice, decimal? VatRate,
     decimal MinStock, long? DefaultSupplierId, string? RackLocation, bool TrackBatches, bool Active, List<string>? Barcodes, List<ProductUnitDto>? Units,
-    uint? Version = null);
+    uint? Version = null, bool? TrackStock = null, List<ProductOptionDto>? Options = null);
 
 public class ProductService(AppDbContext db, NumberingService numbers, SettingsService settings, ICurrentUser user, AuditService audit)
 {
@@ -31,6 +32,18 @@ public class ProductService(AppDbContext db, NumberingService numbers, SettingsS
             if (u.UnitId == d.BaseUnitId) throw new BusinessException("An extra unit cannot be the same as the base unit.");
         }
         if ((d.Units ?? new()).GroupBy(u => u.UnitId).Any(g => g.Count() > 1)) throw new BusinessException("Each unit can only be added once.");
+        var options = d.Options?.Select(o => o with { Kind = o.Kind.Trim().ToLowerInvariant(), Name = o.Name.Trim(), NameAr = string.IsNullOrWhiteSpace(o.NameAr) ? null : o.NameAr.Trim() }).ToList();
+        if (options is not null)
+        {
+            if (options.Count > 50) throw new BusinessException("At most 50 sizes and add-ons per product.");
+            foreach (var o in options)
+            {
+                if (o.Kind is not ("size" or "addon")) throw new BusinessException("Option type must be size or addon.");
+                if (o.Name.Length is 0 or > 100) throw new BusinessException("Each size or add-on needs a name (max 100 characters).");
+                if (o.Price < 0) throw new BusinessException($"Price of '{o.Name}' cannot be negative.");
+            }
+            if (options.GroupBy(o => (o.Kind, o.Name.ToLowerInvariant())).Any(g => g.Count() > 1)) throw new BusinessException("Each size or add-on name can only be used once.");
+        }
 
         Product p;
         var isNew = id is null;
@@ -41,7 +54,7 @@ public class ProductService(AppDbContext db, NumberingService numbers, SettingsS
         }
         else
         {
-            p = await db.Products.Include(x => x.Barcodes).Include(x => x.Units).FirstOrDefaultAsync(x => x.Id == id) ?? throw new NotFoundException();
+            p = await db.Products.Include(x => x.Barcodes).Include(x => x.Units).Include(x => x.Options).FirstOrDefaultAsync(x => x.Id == id) ?? throw new NotFoundException();
             if (d.Version is { } v && v != p.Version) throw new BusinessException("This product was changed by someone else. Reload and try again.", "conflict");
         }
 
@@ -66,6 +79,19 @@ public class ProductService(AppDbContext db, NumberingService numbers, SettingsS
         p.SellingPrice = Money.R2(d.SellingPrice); p.WholesalePrice = Money.R2(d.WholesalePrice);
         p.VatRate = d.VatRate ?? (await settings.GetAsync()).DefaultVatRate; p.MinStock = d.MinStock; p.DefaultSupplierId = d.DefaultSupplierId;
         p.RackLocation = d.RackLocation?.Trim(); p.TrackBatches = d.TrackBatches; p.Active = d.Active; p.UpdatedAt = DateTime.UtcNow;
+        if (d.TrackStock is { } ts) p.TrackStock = ts;
+        if (options is not null)
+        {
+            // Sizes/add-ons: null in the request leaves them unchanged; a list replaces them (sale history keeps its own text copy).
+            db.ProductOptions.RemoveRange(p.Options.Where(o => !options.Any(x => x.Kind == o.Kind && x.Name.Equals(o.Name, StringComparison.OrdinalIgnoreCase))));
+            var order = 0;
+            foreach (var o in options)
+            {
+                var existing = p.Options.FirstOrDefault(x => x.Kind == o.Kind && x.Name.Equals(o.Name, StringComparison.OrdinalIgnoreCase));
+                if (existing is null) p.Options.Add(existing = new ProductOption { Kind = o.Kind });
+                existing.Name = o.Name; existing.NameAr = o.NameAr; existing.Price = Money.R2(o.Price); existing.Active = o.Active; existing.SortOrder = order++;
+            }
+        }
         if (isNew && p.AverageCost == 0) p.AverageCost = p.PurchasePrice;
 
         db.ProductBarcodes.RemoveRange(p.Barcodes.Where(b => !barcodes.Contains(b.Barcode)));
@@ -111,11 +137,36 @@ public class ProductService(AppDbContext db, NumberingService numbers, SettingsS
     {
         "sku", "name_en", "name_ar", "name_bn", "name_banglish", "barcode", "category", "brand", "unit", "size", "variant",
         "purchase_price", "selling_price", "wholesale_price", "vat_rate", "min_stock", "rack_location", "description",
+        // Optional since 1.1.0. Older templates without these columns import exactly as before.
+        "image_filename", "sizes", "addons", "track_stock",
+    };
+
+    /// <summary>
+    /// Parses "Small=10|Medium=12.5|Large=15" (sizes) or "Extra cheese=2|Mayo=0" (add-ons).
+    /// A name may carry an Arabic name after "/": "Large/كبير=15".
+    /// </summary>
+    public static List<ProductOptionDto> ParseOptions(string text, string kind, List<string>? errors = null)
+    {
+        var list = new List<ProductOptionDto>();
+        foreach (var part in text.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var eq = part.LastIndexOf('=');
+            if (eq <= 0 || !decimal.TryParse(Digits.ToLatin(part[(eq + 1)..].Trim()), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var price) || price < 0)
+            { errors?.Add($"{kind}: '{part}' must look like Name=Price."); continue; }
+            var names = part[..eq].Split('/', 2, StringSplitOptions.TrimEntries);
+            list.Add(new ProductOptionDto(kind, names[0], names.Length > 1 && names[1].Length > 0 ? names[1] : null, price));
+        }
+        return list;
+    }
+
+    public static bool ParseBool(string v, bool def) => v.Trim().ToLowerInvariant() switch
+    {
+        "" => def, "yes" or "y" or "true" or "1" or "نعم" => true, "no" or "n" or "false" or "0" or "لا" => false, _ => def,
     };
 
     public record ImportRow(int Line, Dictionary<string, string> Values, List<string> Errors, List<string> Warnings, string Status);
 
-    public static List<Dictionary<string, string>> ParseFile(string fileName, byte[] bytes)
+    public static List<Dictionary<string, string>> ParseFile(string fileName, byte[] bytes, bool requireName = true)
     {
         var ext = Path.GetExtension(fileName).ToLowerInvariant();
         List<List<string>> table;
@@ -136,7 +187,7 @@ public class ProductService(AppDbContext db, NumberingService numbers, SettingsS
         }
         if (table.Count == 0) throw new BusinessException("The file has no rows.");
         var header = table[0].Select(h => h.Trim().ToLowerInvariant().Replace(' ', '_')).ToList();
-        if (!header.Contains("name_en") && !header.Contains("name_ar"))
+        if (requireName && !header.Contains("name_en") && !header.Contains("name_ar"))
             throw new BusinessException("The first row must be a header with at least name_en or name_ar. Allowed columns: " + string.Join(", ", ImportColumns));
         var unknown = header.Where(h => h.Length > 0 && !ImportColumns.Contains(h)).ToList();
         if (unknown.Count > 0) throw new BusinessException("Unknown columns: " + string.Join(", ", unknown));
@@ -176,6 +227,12 @@ public class ProductService(AppDbContext db, NumberingService numbers, SettingsS
                 if (V(k) != "" && (!decimal.TryParse(V(k), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var n) || n < 0))
                     errors.Add($"{k} must be a non-negative number.");
             if (V("unit") != "" && !units.ContainsKey(V("unit").ToLowerInvariant())) errors.Add($"Unknown unit '{V("unit")}'.");
+            if (V("sizes") != "") ParseOptions(V("sizes"), "sizes", errors);
+            if (V("addons") != "") ParseOptions(V("addons"), "addons", errors);
+            if (V("track_stock") != "" && V("track_stock").Trim().ToLowerInvariant() is not ("yes" or "y" or "true" or "1" or "no" or "n" or "false" or "0" or "نعم" or "لا"))
+                errors.Add("track_stock must be yes or no.");
+            if (V("image_filename") is { Length: > 0 } img && (img.Contains('/') || img.Contains('\\') || img.Contains("..")))
+                errors.Add("image_filename must be a file name only, without folders.");
             var status = "new";
             foreach (var b in V("barcode").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(NormalizeBarcode))
             {
@@ -206,6 +263,7 @@ public class ProductService(AppDbContext db, NumberingService numbers, SettingsS
         var pcs = units.GetValueOrDefault("pcs");
         static decimal Dec(string s, decimal def) => decimal.TryParse(s, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : def;
         var created = 0; var skipped = 0;
+        var results = new List<object>();
         await using var tx = await db.Database.BeginTransactionAsync();
         var catCache = new Dictionary<string, long>(); var brandCache = new Dictionary<string, long>();
         async Task<long?> Cat(string name)
@@ -224,33 +282,49 @@ public class ProductService(AppDbContext db, NumberingService numbers, SettingsS
         }
         foreach (var row in validated)
         {
-            if (row.Status == "duplicate") { skipped++; continue; }
+            if (row.Status == "duplicate") { skipped++; results.Add(new { line = row.Line, status = "skipped", id = (long?)null, imageFilename = row.Values.GetValueOrDefault("image_filename") }); continue; }
             string V(string k) => row.Values.TryGetValue(k, out var v) ? v : "";
             var barcodes = V("barcode").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(NormalizeBarcode).ToList();
+            var sizes = ParseOptions(V("sizes"), "size");
+            var addons = ParseOptions(V("addons"), "addon");
+            var ids = new List<long>();
             if (target == "master")
             {
-                db.MasterProducts.Add(new MasterProduct
+                // The library has one price per item: each size becomes its own library item ("Shawarma - Large").
+                var name = V("name_en") is { Length: > 0 } n ? n : V("name_ar");
+                var variants = sizes.Count == 0 ? new List<(string? size, string? sizeAr, decimal? price)> { (Null(V("size")), null, V("selling_price") == "" ? null : Dec(V("selling_price"), 0)) }
+                    : sizes.Select(z => ((string?)z.Name, z.NameAr, (decimal?)z.Price)).ToList();
+                var first = true;
+                foreach (var (size, sizeAr, price) in variants)
                 {
-                    NameEn = V("name_en") is { Length: > 0 } n ? n : V("name_ar"), NameAr = Null(V("name_ar")), NameBn = Null(V("name_bn")),
-                    NameBanglish = Null(V("name_banglish")), Barcode = barcodes.FirstOrDefault(), CategoryName = Null(V("category")), BrandName = Null(V("brand")),
-                    UnitCode = Null(V("unit").ToLowerInvariant()), Size = Null(V("size")), Description = Null(V("description")),
-                    SuggestedPrice = V("selling_price") == "" ? null : Dec(V("selling_price"), 0),
-                });
+                    var m = new MasterProduct
+                    {
+                        NameEn = sizes.Count == 0 ? name : $"{name} - {size}", NameAr = Null(V("name_ar")) is { } ar && sizes.Count > 0 ? $"{ar} - {sizeAr ?? size}" : Null(V("name_ar")),
+                        NameBn = Null(V("name_bn")), NameBanglish = Null(V("name_banglish")), Barcode = first ? barcodes.FirstOrDefault() : null,
+                        CategoryName = Null(V("category")), BrandName = Null(V("brand")), UnitCode = Null(V("unit").ToLowerInvariant()), Size = size,
+                        Description = Null(V("description")), SuggestedPrice = price,
+                    };
+                    db.MasterProducts.Add(m); await db.SaveChangesAsync(); ids.Add(m.Id); first = false;
+                }
             }
             else
             {
-                await SaveAsync(null, new ProductDto(Null(V("sku")), V("name_en") is { Length: > 0 } n ? n : V("name_ar"), Null(V("name_ar")), Null(V("name_bn")),
+                var sellingPrice = V("selling_price") == "" && sizes.Count > 0 ? sizes[0].Price : Dec(V("selling_price"), 0);
+                var p = await SaveAsync(null, new ProductDto(Null(V("sku")), V("name_en") is { Length: > 0 } n ? n : V("name_ar"), Null(V("name_ar")), Null(V("name_bn")),
                     Null(V("name_banglish")), Null(V("description")), await Cat(V("category")), await Brand(V("brand")),
                     V("unit") == "" ? pcs : units[V("unit").ToLowerInvariant()], Null(V("size")), Null(V("variant")), Dec(V("purchase_price"), 0),
-                    Dec(V("selling_price"), 0), Dec(V("wholesale_price"), 0), V("vat_rate") == "" ? settingsVat : Dec(V("vat_rate"), settingsVat),
-                    Dec(V("min_stock"), 0), null, Null(V("rack_location")), false, true, barcodes, null));
+                    sellingPrice, Dec(V("wholesale_price"), 0), V("vat_rate") == "" ? settingsVat : Dec(V("vat_rate"), settingsVat),
+                    Dec(V("min_stock"), 0), null, Null(V("rack_location")), false, true, barcodes, null,
+                    TrackStock: ParseBool(V("track_stock"), true), Options: sizes.Count + addons.Count > 0 ? sizes.Concat(addons).ToList() : null));
+                ids.Add(p.Id);
             }
+            results.Add(new { line = row.Line, status = "created", id = (long?)ids[0], ids, imageFilename = Null(V("image_filename")) });
             created++;
         }
         audit.Log("import." + target, "import", null, new { created, skipped });
         await db.SaveChangesAsync();
         await tx.CommitAsync();
-        return new { created, skipped };
+        return new { created, skipped, results };
     }
 
     /// <summary>Copies a master library item into the real catalog after the user set its prices.</summary>
@@ -307,5 +381,23 @@ public static class Csv
         // Neutralise spreadsheet formula injection.
         if (v.Length > 0 && "=+-@".Contains(v[0]) && !decimal.TryParse(v, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out _)) v = "'" + v;
         return v.IndexOfAny(new[] { ',', '"', '\n', '\r' }) >= 0 ? "\"" + v.Replace("\"", "\"\"") + "\"" : v;
+    }
+}
+
+public static class Digits
+{
+    /// <summary>Converts Arabic-Indic (٠-٩) and Persian (۰-۹) digits and the Arabic decimal/thousands separators to ASCII.</summary>
+    public static string ToLatin(string s)
+    {
+        var sb = new StringBuilder(s.Length);
+        foreach (var c in s)
+            sb.Append(c switch
+            {
+                >= '٠' and <= '٩' => (char)('0' + (c - '٠')),
+                >= '۰' and <= '۹' => (char)('0' + (c - '۰')),
+                '٫' => '.', '٬' => ',',
+                _ => c,
+            });
+        return sb.ToString();
     }
 }

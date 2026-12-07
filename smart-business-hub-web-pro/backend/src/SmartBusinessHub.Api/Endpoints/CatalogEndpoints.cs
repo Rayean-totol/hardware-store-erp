@@ -74,7 +74,7 @@ public static class CatalogEndpoints
             var withStock = query.Select(p => new
             {
                 p.Id, p.Sku, p.NameEn, p.NameAr, p.NameBn, p.NameBanglish, p.Size, p.Variant, p.SellingPrice, p.WholesalePrice, p.PurchasePrice, p.AverageCost,
-                p.VatRate, p.MinStock, p.RackLocation, p.Active, p.ImagePath, unit = p.BaseUnit!.Code, category = p.Category != null ? p.Category.Name : null,
+                p.VatRate, p.MinStock, p.RackLocation, p.Active, p.ImagePath, p.TrackStock, unit = p.BaseUnit!.Code, category = p.Category != null ? p.Category.Name : null,
                 barcodes = p.Barcodes.Select(b => b.Barcode).ToList(),
                 stock = db.StockBalances.Where(s => s.ProductId == p.Id).Sum(s => (decimal?)s.Quantity) ?? 0,
             });
@@ -84,7 +84,7 @@ public static class CatalogEndpoints
 
         api.MapGet("/products/{id:long}", async (long id, AppDbContext db) =>
         {
-            var p = await db.Products.Include(x => x.Barcodes).Include(x => x.Units).ThenInclude(u => u.Unit).Include(x => x.BaseUnit)
+            var p = await db.Products.Include(x => x.Barcodes).Include(x => x.Units).ThenInclude(u => u.Unit).Include(x => x.BaseUnit).Include(x => x.Options.OrderBy(o => o.SortOrder))
                 .AsNoTracking().FirstOrDefaultAsync(x => x.Id == id) ?? throw new NotFoundException();
             var stock = await db.StockBalances.Where(s => s.ProductId == id).Select(s => new { s.WarehouseId, warehouse = s.Warehouse!.Name, s.BatchKey, s.Quantity }).ToListAsync();
             return new { product = p, stock };
@@ -140,6 +140,14 @@ public static class CatalogEndpoints
             var validated = await ps.ValidateImportAsync(rows, target);
             return new { rows = validated, summary = new { total = validated.Count, ok = validated.Count(r => r.Status == "new"), duplicates = validated.Count(r => r.Status == "duplicate"), errors = validated.Count(r => r.Status == "error") } };
         }).Perm("products.import").DisableAntiforgery();
+        // Rows that were not read from a file (Smart PDF menu import): same validation, nothing is written.
+        api.MapPost("/import/validate", async (ImportRequest r, ProductService ps) =>
+        {
+            if (r.Target is not ("products" or "master")) throw new BusinessException("Unknown import target.");
+            if (r.Rows.Count > 5000) throw new BusinessException("Validate at most 5,000 rows at a time.");
+            var validated = await ps.ValidateImportAsync(r.Rows.Select(x => x.Where(kv => ProductService.ImportColumns.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => (kv.Value ?? "").Trim())).ToList(), r.Target);
+            return new { rows = validated, summary = new { total = validated.Count, ok = validated.Count(x => x.Status == "new"), duplicates = validated.Count(x => x.Status == "duplicate"), errors = validated.Count(x => x.Status == "error") } };
+        }).Perm("products.import");
         api.MapPost("/import/commit", async (ImportRequest r, ProductService ps) => await ps.CommitImportAsync(r.Rows, r.Target)).Perm("products.import");
         api.MapGet("/import/template", () =>
         {

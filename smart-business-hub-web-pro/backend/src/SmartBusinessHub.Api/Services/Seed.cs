@@ -50,6 +50,7 @@ public static class Modules
     {
         ["supermarket"] = new[] { "pos", "sales", "purchases", "inventory", "accounting", "reports", "customers", "suppliers", "locker", "batches_expiry" },
         ["grocery"] = new[] { "pos", "sales", "purchases", "inventory", "accounting", "reports", "customers", "suppliers", "locker", "batches_expiry" },
+        ["cafeteria"] = new[] { "pos", "sales", "purchases", "inventory", "accounting", "reports", "customers", "suppliers", "locker" },
         ["bakery"] = new[] { "pos", "sales", "purchases", "inventory", "accounting", "reports", "customers", "suppliers", "locker", "batches_expiry" },
         ["hardware"] = new[] { "pos", "sales", "quotations", "purchases", "inventory", "accounting", "reports", "customers", "suppliers", "locker", "hardware" },
         ["building_materials"] = new[] { "pos", "sales", "quotations", "purchases", "inventory", "accounting", "reports", "customers", "suppliers", "locker", "hardware" },

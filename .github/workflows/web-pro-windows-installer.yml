@@ -1,0 +1,72 @@
+name: Web Pro Windows installer
+
+# Builds the Smart Business Hub Web Pro installer and tests it on a real Windows machine:
+#   - fresh silent install of the PRODUCTION build (vendor public key embedded);
+#   - in-place upgrade from 1.0.2 to the current version (TEST builds with a throw-away test key, so that a test
+#     license can be activated before the upgrade and checked after it).
+on:
+  push:
+    branches: [ccr-9258dcff-65xplr]
+    paths: ['smart-business-hub-web-pro/**', '.github/workflows/web-pro-windows-installer.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: smart-business-hub-web-pro } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '8.0.x' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+      - name: Production build (vendor public key)
+        run: |
+          bash installer/build-installer.sh
+          mkdir -p ../out/prod && cp artifacts/SmartBusinessHubWebPro-*-Setup.exe* ../out/prod/
+      - name: Test build of this version (test key)
+        run: |
+          mkdir -p installer/keys && cp backend/tests/SmartBusinessHub.Tests/Fixtures/slm/publickey.pem installer/keys/publickey.pem
+          OUT=$PWD/artifacts-test bash installer/build-installer.sh
+          mkdir -p ../out/test-new && cp artifacts-test/SmartBusinessHubWebPro-*-Setup.exe ../out/test-new/new-setup.exe
+          cp backend/tests/SmartBusinessHub.Tests/Fixtures/slm/lifetime-unbound.slmlic ../out/test-new/
+          cp installer/ci/windows-install-test.ps1 ../out/
+      - name: Test build of 1.0.2 (test key)
+        run: |
+          git worktree add ../v102 3bf5722
+          mkdir -p ../v102/smart-business-hub-web-pro/installer/keys && cp installer/keys/publickey.pem ../v102/smart-business-hub-web-pro/installer/keys/
+          (cd ../v102/smart-business-hub-web-pro && bash installer/build-installer.sh)
+          mkdir -p ../out/test-old && cp ../v102/smart-business-hub-web-pro/artifacts/SmartBusinessHubWebPro-Setup.exe ../out/test-old/old-setup.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: installers, path: out, retention-days: 7 }
+
+  windows-fresh-install:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: installers, path: out }
+      - name: Fresh silent install (production build)
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem out/prod -Filter '*-Setup.exe' | Select-Object -First 1
+          ./out/windows-install-test.ps1 -Mode fresh -NewSetup $exe.FullName -ExpectKeyId D9DE3101BB99BC6A -Results "$PWD/results-fresh.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: results-fresh, path: "results-fresh.json" }
+
+  windows-upgrade:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: installers, path: out }
+      - name: Install 1.0.2, create data, upgrade in place
+        shell: pwsh
+        run: |
+          ./out/windows-install-test.ps1 -Mode upgrade -OldSetup (Resolve-Path out/test-old/old-setup.exe) -NewSetup (Resolve-Path out/test-new/new-setup.exe) -License (Resolve-Path out/test-new/lifetime-unbound.slmlic) -Results "$PWD/results-upgrade.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: results-upgrade, path: "results-upgrade.json" }

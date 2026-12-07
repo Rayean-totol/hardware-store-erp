@@ -49,6 +49,7 @@ public static class AuthEndpoints
             {
                 Name = r.CompanyName.Trim(), NameAr = r.CompanyNameAr?.Trim(), VatNumber = r.VatNumber?.Trim(), CrNumber = r.CrNumber?.Trim(),
                 Phone = r.Phone, Address = r.Address, BusinessType = r.BusinessType, EnabledModules = Modules.ByBusinessType[r.BusinessType].ToList(),
+                PosMode = r.BusinessType == "cafeteria" ? "cafeteria" : "retail",
                 DefaultVatRate = r.DefaultVatRate ?? 15m, PricesIncludeVat = r.PricesIncludeVat ?? true,
             });
             var branch = new Branch { Code = "MAIN", Name = r.BranchName.Trim() };
@@ -94,7 +95,7 @@ public static class AuthEndpoints
             {
                 user = new { u.Id, u.Username, u.FullName, role = u.Role!.Name, u.BranchId, u.Language, u.MustChangePassword },
                 permissions = u.Role.Permissions,
-                company = new { s.Name, s.NameAr, s.VatNumber, s.Currency, s.DefaultVatRate, s.PricesIncludeVat, s.TimeZone, s.BusinessType, s.EnabledModules, hasLogo = s.LogoPath != null },
+                company = new { s.Name, s.NameAr, s.VatNumber, s.Currency, s.DefaultVatRate, s.PricesIncludeVat, s.TimeZone, s.BusinessType, s.EnabledModules, hasLogo = s.LogoPath != null, s.PosMode, s.KitchenTicketAuto },
                 license = new { status.Status, status.Message, status.AllowsTransactions, status.RemainingDays, status.ExpiresAt, status.LicenseType, status.Modules },
                 version = AppInfo.Version,
             };

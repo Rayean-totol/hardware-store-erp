@@ -43,7 +43,7 @@ export function Login() {
   );
 }
 
-const businessTypes = ['supermarket', 'grocery', 'hardware', 'building_materials', 'electrical', 'plumbing', 'bakery', 'wholesale', 'retail', 'general_trading'];
+const businessTypes = ['supermarket', 'grocery', 'hardware', 'building_materials', 'electrical', 'plumbing', 'cafeteria', 'bakery', 'wholesale', 'retail', 'general_trading'];
 
 export function Setup({ onDone }: { onDone: () => void }) {
   const { t } = useI18n();

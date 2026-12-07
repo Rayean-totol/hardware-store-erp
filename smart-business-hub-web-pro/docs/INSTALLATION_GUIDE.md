@@ -1,6 +1,6 @@
 # Smart Business Hub Web Pro: Installation Guide
 
-Version 1.0.2 · Windows 10/11 (64-bit) or Windows Server 2019+
+Version 1.1.0 · Windows 10/11 (64-bit) or Windows Server 2019+
 
 ## 1. Before you start
 
@@ -15,7 +15,7 @@ Smart Business Hub **Desktop** is not modified. Web Pro uses different folders, 
 
 ## 2. Install
 
-1. Run `SmartBusinessHubWebPro-Setup.exe` and accept the Windows administrator prompt.
+1. Run `SmartBusinessHubWebPro-1.1.0-Setup.exe` and accept the Windows administrator prompt.
 2. Read the notices and choose the program folder (default `C:\Program Files\Smart Business Hub Web Pro`).
 3. **Network** page:
    - **Web server port**: default `5080`. If another program uses it, the next free port is chosen automatically.
@@ -61,7 +61,7 @@ See **LICENSE_GUIDE.md** for expiry, renewal and limits.
 
 ## 5. Upgrade
 
-Run the new `SmartBusinessHubWebPro-Setup.exe` over the existing installation.
+Run the new `SmartBusinessHubWebPro-1.1.0-Setup.exe` over the existing installation.
 
 - Setup detects the existing configuration, stops the services, replaces the program files and starts the services again.
 - A license public key installed by hand in `app\license\` is kept. A copy is also saved in `ProgramData\SmartBusinessHubWebPro\license\program-license-backup\`. The Installation ID and the activated license stay the same.
@@ -70,7 +70,7 @@ Run the new `SmartBusinessHubWebPro-Setup.exe` over the existing installation.
 
 ## 6. Repair an unfinished or broken installation
 
-Run `SmartBusinessHubWebPro-Setup.exe` again: setup is safe to repeat.
+Run `SmartBusinessHubWebPro-1.1.0-Setup.exe` again: setup is safe to repeat.
 
 - **An earlier attempt stopped during "Preparing the database"** (for example the 1.0.0 problem): setup stops the leftover database process, which belongs to this product only. If it cannot complete the unfinished database folder, it **moves it aside** to `pgdata.incomplete-<date>`; the folder is kept, not deleted, and holds no business data. Then setup creates a clean one, registers both services, starts them and waits until the web server answers.
 - **Services missing or stopped** on an installation that already has `config\server.json`: setup keeps every setting and all data, registers the missing services and starts them.

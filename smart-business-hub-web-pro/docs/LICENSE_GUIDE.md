@@ -55,15 +55,18 @@ The Installation ID is computed by Web Pro as before: SHA-256 of the product ID,
 
 ### Public key
 
-- A key **embedded at build time** (`installer/keys/publickey.pem`) is used first.
-- Otherwise the server reads `C:\Program Files\Smart Business Hub Web Pro\app\license\publickey.pem` (admin-only folder).
+- **Since 1.1.0 the customer installer embeds the vendor public key** from `installer/vendor-publickey.pem`. It is a P-256 key with SLM key ID **`D9DE3101BB99BC6A`**, for product **SBH-001**. Customers do not copy any key.
+- To build with a different key, put it in `installer/keys/publickey.pem`; that file overrides the vendor key. The build prints the key ID it embeds, and refuses private keys and non-P-256 keys.
+- The key embedded at build time is always used first.
+- Without one (development builds only), the server reads the server reads `C:\Program Files\Smart Business Hub Web Pro\app\license\publickey.pem` (admin-only folder).
 - Setup 1.0.2 **keeps that file** during an upgrade. It also saves a copy in `C:\ProgramData\SmartBusinessHubWebPro\license\program-license-backup\`.
 
 ### What was tested
 
 - The tests use license files produced by **SLM's own code**: `SLM.Data.LicenseService.Issue`/`ApplyRenewal` → `SLM.Licensing.LicenseSigner`, signed with a **test** key. Those files are in `backend/tests/SmartBusinessHub.Tests/Fixtures/slm`, and the generator is in `tools/slm-fixture-generator`.
 - For every file, Web Pro gives the same verdict as SLM's own `LicenseVerifier`.
-- See TEST_RESULTS.md. Licenses signed with your real SLM key could not be tested here, because that key is (correctly) not available.
+- 1.1.0 checks that the embedded vendor key is a valid P-256 public key with key ID `D9DE3101BB99BC6A`, and that a license signed by another key is refused with it.
+- See TEST_RESULTS.md. No license signed with your real SLM **private** key was available here (correctly), so no real-key license was activated in the tests. Activate one license from your SLM on a test PC before giving the installer to customers.
 
 ## 2. How enforcement works
 

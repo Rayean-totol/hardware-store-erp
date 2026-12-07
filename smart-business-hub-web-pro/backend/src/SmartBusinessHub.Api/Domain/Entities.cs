@@ -34,6 +34,10 @@ public class CompanySettings : Entity
     public string BackupTime { get; set; } = "23:00";
     public bool ScheduledBackupEnabled { get; set; } = true;
     public int BackupKeepCount { get; set; } = 30;
+    /// <summary>POS screen: "retail" (default, list + barcode) or "cafeteria" (touch cards with photos).</summary>
+    public string PosMode { get; set; } = "retail";
+    /// <summary>Cafeteria mode: open the kitchen ticket automatically after each sale.</summary>
+    public bool KitchenTicketAuto { get; set; }
     public uint Version { get; set; }
 }
 
@@ -190,11 +194,29 @@ public class Product : Entity
     public bool TrackBatches { get; set; }
     public string? ImagePath { get; set; }
     public bool Active { get; set; } = true;
+    /// <summary>False for made-to-order items (e.g. cafeteria food): sales do not move stock.</summary>
+    public bool TrackStock { get; set; } = true;
     public string SearchText { get; set; } = "";
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public uint Version { get; set; }
     public List<ProductBarcode> Barcodes { get; set; } = new();
     public List<ProductUnit> Units { get; set; } = new();
+    public List<ProductOption> Options { get; set; } = new();
+}
+
+/// <summary>
+/// A size (Kind "size": Price is the full selling price of that size) or an add-on / extra charge
+/// (Kind "addon": Price is added to the item price). Prices include or exclude VAT like the product price.
+/// </summary>
+public class ProductOption : Entity
+{
+    public long ProductId { get; set; }
+    public string Kind { get; set; } = "size";
+    public string Name { get; set; } = "";
+    public string? NameAr { get; set; }
+    public decimal Price { get; set; }
+    public int SortOrder { get; set; }
+    public bool Active { get; set; } = true;
 }
 
 public class ProductBarcode : Entity
@@ -463,6 +485,8 @@ public class Sale : Entity
     public decimal ChangeAmount { get; set; }
     public decimal CostTotal { get; set; }
     public string? Notes { get; set; }
+    /// <summary>Cafeteria orders: "dine_in" or "takeaway"; null for retail sales.</summary>
+    public string? OrderType { get; set; }
     public long? CashierId { get; set; }
     public AppUser? Cashier { get; set; }
     public string? QrCode { get; set; }
@@ -491,6 +515,10 @@ public class SaleLine
     public decimal LineTotal { get; set; }
     public decimal CostAmount { get; set; }
     public long? OriginalLineId { get; set; }
+    /// <summary>Chosen size and add-ons, as printed (e.g. "Large; + Extra cheese 2.00").</summary>
+    public string? OptionsText { get; set; }
+    /// <summary>Kitchen note for this item (e.g. "no onions").</summary>
+    public string? Note { get; set; }
 }
 
 public static class PaymentMethods

@@ -1,7 +1,7 @@
 <Project>
   <!-- Single source of the product version for the API, licensing library and management panel. -->
   <PropertyGroup>
-    <Version>1.0.2</Version>
+    <Version>1.1.0</Version>
     <Product>Smart Business Hub Web Pro</Product>
     <Company>Smart Business Hub</Company>
     <Copyright>Smart Business Hub</Copyright>

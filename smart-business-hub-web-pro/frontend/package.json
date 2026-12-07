@@ -7,18 +7,25 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "test": "vitest run"
+    "test": "vitest run",
+    "predev": "node scripts/copy-offline-assets.mjs",
+    "prebuild": "node scripts/copy-offline-assets.mjs"
   },
   "dependencies": {
     "@fontsource/noto-sans": "^5.1.0",
     "@fontsource/noto-sans-arabic": "^5.1.0",
     "@fontsource/noto-sans-bengali": "^5.1.0",
+    "@tesseract.js-data/ara": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "fflate": "^0.8.3",
     "jsbarcode": "^3.11.6",
     "lucide-react": "^0.460.0",
+    "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.0"
+    "react-router-dom": "^6.28.0",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@types/qrcode": "^1.5.5",

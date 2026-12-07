@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Pause, Play, Trash2, Plus, Minus, Printer, X, Inbox } from 'lucide-react';
+import { Camera, UtensilsCrossed, Pause, Play, Trash2, Plus, Minus, Printer, X, Inbox } from 'lucide-react';
 import { useI18n, localName } from '../i18n';
 import type { MessageKey } from '../i18n/en';
 import { api } from '../lib/api';
@@ -10,6 +10,7 @@ import { d, sub, toFixed, add } from '../lib/dec';
 import { Alert, Check, Input, Modal, Select, useToast, usePrint } from '../components/ui';
 import { CustomerPicker } from '../components/Pickers';
 import { InvoiceDoc, type Paper } from '../components/Docs';
+import CafePos from './CafePos';
 
 interface PosProduct {
   id: number; sku: string; nameEn: string; nameAr: string | null; nameBn: string | null; nameBanglish: string | null; size: string | null; variant: string | null;
@@ -26,6 +27,13 @@ const fractionOk = (l: CartLine) => (l.unitId === l.product.baseUnitId ? l.produ
 const unitCode = (l: CartLine) => (l.unitId === l.product.baseUnitId ? l.product.baseUnit : unitOf(l.product, l.unitId)?.code ?? '');
 
 export default function Pos() {
+  const { me } = useAuth();
+  const [retail, setRetail] = useState(() => sessionStorage.getItem('sbh.posView') === 'retail');
+  if (me?.company.posMode === 'cafeteria' && !retail) return <CafePos onRetail={() => { sessionStorage.setItem('sbh.posView', 'retail'); setRetail(true); }} />;
+  return <RetailPos onCafe={me?.company.posMode === 'cafeteria' ? () => { sessionStorage.removeItem('sbh.posView'); setRetail(false); } : undefined} />;
+}
+
+function RetailPos({ onCafe }: { onCafe?: () => void }) {
   const { t, lang } = useI18n();
   const { me, can, mod } = useAuth();
   const toast = useToast();
@@ -118,6 +126,7 @@ export default function Pos() {
   };
   const resume = (h: any) => {
     const p = typeof h.payload === 'string' ? JSON.parse(h.payload) : h.payload;
+    if (p.cafe) { toast(t('cafe.heldCafe'), true); return; }
     setCart(p.cart ?? []); setCustomer(p.customer ?? null); setPriceMode(p.priceMode ?? 'retail'); setIncl(p.incl ?? true); setKind(p.kind ?? 'simplified');
     setTimeout(() => setProjectId(p.projectId ?? null), 300);
     void api.del('/held-sales/' + h.id);
@@ -143,6 +152,7 @@ export default function Pos() {
           <input ref={searchRef} className="input" autoFocus value={q} placeholder={t('pos.searchPlaceholder')} aria-label={t('search')}
             onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void onScan(q); } }} />
           <button className="btn" onClick={() => setCamOpen(true)} title={t('pos.camera')}><Camera size={18} /></button>
+          {onCafe && <button className="btn" onClick={onCafe} title={t('cafe.cafeView')}><UtensilsCrossed size={18} /></button>}
         </div>
         <div className="chips">
           <button className={'chip ' + (cat === null ? 'on' : '')} onClick={() => setCat(null)}>{t('pos.allCategories')}</button>
@@ -266,7 +276,7 @@ export default function Pos() {
   );
 }
 
-function PaymentModal({ total, customer, kind, setKind, onClose, onSubmit }: {
+export function PaymentModal({ total, customer, kind, setKind, onClose, onSubmit }: {
   total: number; customer: any | null; kind: string; setKind: (k: 'simplified' | 'standard') => void; onClose: () => void; onSubmit: (p: any[]) => Promise<void>;
 }) {
   const { t } = useI18n();
@@ -326,7 +336,7 @@ function PaymentModal({ total, customer, kind, setKind, onClose, onSubmit }: {
   );
 }
 
-function HeldModal({ onClose, onResume }: { onClose: () => void; onResume: (h: any) => void }) {
+export function HeldModal({ onClose, onResume }: { onClose: () => void; onResume: (h: any) => void }) {
   const { t, lang } = useI18n();
   const { data, reload } = useApi<any[]>('/held-sales');
   return (

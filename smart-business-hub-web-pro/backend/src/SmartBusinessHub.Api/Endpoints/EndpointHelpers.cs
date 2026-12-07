@@ -35,6 +35,7 @@ public static class EndpointHelpers
         AuthEndpoints.Map(api);
         AdminEndpoints.Map(api);
         CatalogEndpoints.Map(api);
+        ImageImportEndpoints.Map(api);
         PartyEndpoints.Map(api);
         SalesEndpoints.Map(api);
         PurchaseEndpoints.Map(api);

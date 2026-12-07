@@ -6,7 +6,7 @@ export interface Me {
   user: { id: number; username: string; fullName: string; role: string; branchId: number | null; language: string; mustChangePassword: boolean };
   permissions: string[];
   company: { name: string; nameAr: string | null; vatNumber: string | null; currency: string; defaultVatRate: number; pricesIncludeVat: boolean;
-    timeZone: string; businessType: string; enabledModules: string[]; hasLogo: boolean };
+    timeZone: string; businessType: string; enabledModules: string[]; hasLogo: boolean; posMode?: string; kitchenTicketAuto?: boolean };
   license: { status: string; message: string; allowsTransactions: boolean; remainingDays: number | null; expiresAt: string | null; licenseType: string | null; modules: string[] };
   version: string;
 }

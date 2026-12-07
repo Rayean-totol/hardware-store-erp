@@ -26,9 +26,11 @@ public static class SalesEndpoints
                 query = query.Where(p => p.SearchText.Contains(n) || p.Barcodes.Any(b => b.Barcode == code) || p.Sku == q.ToUpper());
             }
             if (categoryId is { } c) query = query.Where(p => p.CategoryId == c);
-            return await query.OrderBy(p => p.NameEn).Take(Math.Clamp(take ?? 60, 1, 200)).Select(p => new
+            return await query.OrderBy(p => p.NameEn).Take(Math.Clamp(take ?? 60, 1, 1000)).Select(p => new
             {
                 p.Id, p.Sku, p.NameEn, p.NameAr, p.NameBn, p.NameBanglish, p.Size, p.Variant, p.SellingPrice, p.WholesalePrice, p.VatRate, p.ImagePath, p.RackLocation, p.CategoryId,
+                p.TrackStock, p.Description,
+                options = p.Options.Where(o => o.Active).OrderBy(o => o.SortOrder).Select(o => new { o.Id, o.Kind, o.Name, o.NameAr, o.Price }).ToList(),
                 baseUnitId = p.BaseUnitId, baseUnit = p.BaseUnit!.Code, allowsFraction = p.BaseUnit.AllowsFraction,
                 units = p.Units.Select(u => new { u.UnitId, code = u.Unit!.Code, u.Factor, u.SellingPrice, u.WholesalePrice, allowsFraction = u.Unit.AllowsFraction }).ToList(),
                 barcodes = p.Barcodes.Select(b => b.Barcode).ToList(),
@@ -74,10 +76,10 @@ public static class SalesEndpoints
                 sale = new
                 {
                     s.Id, s.Number, s.Uuid, s.IsReturn, s.InvoiceKind, s.IssuedAt, s.PriceMode, s.PricesIncludeVat, s.Subtotal, s.DiscountTotal, s.VatTotal, s.Total, s.PaidAmount,
-                    s.ChangeAmount, s.Notes, s.QrCode, branch = s.Branch?.Name, cashier = s.Cashier?.FullName,
+                    s.ChangeAmount, s.Notes, s.OrderType, s.QrCode, branch = s.Branch?.Name, cashier = s.Cashier?.FullName,
                     customer = s.Customer is null ? null : new { s.Customer.Id, s.Customer.Name, s.Customer.NameAr, s.Customer.VatNumber, s.Customer.CrNumber, s.Customer.Address, s.Customer.Phone },
                     project = project?.Name,
-                    lines = s.Lines.Select(l => new { l.Id, l.ProductId, l.Description, nameAr = l.Product?.NameAr, sku = l.Product?.Sku, l.UnitCode, l.Quantity, l.UnitPrice, l.Discount, l.VatRate, l.NetAmount, l.VatAmount, l.LineTotal,
+                    lines = s.Lines.Select(l => new { l.Id, l.ProductId, l.Description, l.OptionsText, l.Note, nameAr = l.Product?.NameAr, sku = l.Product?.Sku, l.UnitCode, l.Quantity, l.UnitPrice, l.Discount, l.VatRate, l.NetAmount, l.VatAmount, l.LineTotal,
                         returned = returned.FirstOrDefault(r => r.id == l.Id)?.qty ?? 0 }),
                     payments = s.Payments.Select(p => new { p.Method, p.Amount, p.Reference }), original,
                 },

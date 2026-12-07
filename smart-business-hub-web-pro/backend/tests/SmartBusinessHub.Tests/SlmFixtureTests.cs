@@ -30,6 +30,20 @@ public class SlmFixtureTests
     private static LicenseVerificationResult Check(string name, DateTimeOffset? now = null, string? inst = null) =>
         V.Verify(SlmFixtures.License(name), inst ?? SlmFixtures.InstallationId, now ?? Now, null);
 
+    /// <summary>The software owner's production PUBLIC key embedded by the installer build (installer/vendor-publickey.pem).</summary>
+    [Fact]
+    public void Vendor_public_key_for_the_installer_is_a_valid_p256_key_and_rejects_licenses_from_other_keys()
+    {
+        var pem = File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../installer/vendor-publickey.pem")));
+        Assert.DoesNotContain("PRIVATE", pem);
+        var vendor = new LicenseVerifier(pem);
+        Assert.True(vendor.HasPublicKey);
+        Assert.Equal("D9DE3101BB99BC6A", vendor.KeyId);
+        // A license signed with another key (the test key) is refused: signature verification is never bypassed.
+        var r = vendor.Verify(SlmFixtures.License("lifetime-unbound"), SlmFixtures.InstallationId, Now, null);
+        Assert.NotEqual(LicenseStatus.Valid, r.Status);
+    }
+
     [Fact]
     public void Installation_id_algorithm_is_unchanged() =>
         Assert.Equal(SlmFixtures.InstallationId, InstallationId.Compute("test-machine-1", SlmFixtures.Seed));

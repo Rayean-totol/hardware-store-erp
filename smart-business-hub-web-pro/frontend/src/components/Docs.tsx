@@ -58,11 +58,12 @@ export function InvoiceDoc({ data, paper, lang }: { data: any; paper: Paper; lan
           <div>{dateTime(s.issuedAt, lang)}</div>
           {s.original && <div>{translate('en', 'sales.original')}: {s.original.number}</div>}
           {s.customer && <div>{s.customer.name}{s.customer.vatNumber ? ' · ' + s.customer.vatNumber : ''}</div>}
+          {s.orderType && <div style={{ fontWeight: 700 }}>{biInline(s.orderType === 'takeaway' ? 'cafe.takeaway' : 'cafe.dineIn')}</div>}
         </div>
         <table style={{ marginTop: 4 }}>
           <tbody>
             {s.lines.map((l: any) => (
-              <tr key={l.id}><td>{l.description}{l.nameAr && <div dir="rtl">{l.nameAr}</div>}<div>{num(l.quantity)} {l.unitCode} × {money(l.unitPrice, '')}{Number(l.discount) ? ` -${money(l.discount, '')}` : ''}</div></td>
+              <tr key={l.id}><td>{l.description}{l.nameAr && <div dir="rtl">{l.nameAr}</div>}{l.optionsText && <div>{l.optionsText}</div>}{l.note && <div>* {l.note}</div>}<div>{num(l.quantity)} {l.unitCode} × {money(l.unitPrice, '')}{Number(l.discount) ? ` -${money(l.discount, '')}` : ''}</div></td>
                 <td className="num" style={{ verticalAlign: 'bottom' }}>{money(l.lineTotal, '')}</td></tr>
             ))}
           </tbody>
@@ -76,6 +77,7 @@ export function InvoiceDoc({ data, paper, lang }: { data: any; paper: Paper; lan
             {Number(s.changeAmount) > 0 && <tr><td>{biInline('pos.change')}</td><td className="num">{money(s.changeAmount, '')}</td></tr>}
           </tbody>
         </table>
+        {s.notes && <div style={{ marginTop: 4 }}>{s.notes}</div>}
         {s.qrCode && <div className="center" style={{ marginTop: 6 }}><QrImage text={s.qrCode} /></div>}
         <div className="center" style={{ marginTop: 4 }}>{c.invoiceFooterAr && <div dir="rtl">{c.invoiceFooterAr}</div>}{c.invoiceFooter ?? translate('en', 'print.thanks')}</div>
         {s.cashier && <div className="center small">{s.cashier}</div>}
@@ -103,7 +105,7 @@ export function InvoiceDoc({ data, paper, lang }: { data: any; paper: Paper; lan
         <thead><tr><th>#</th><th>{bi('description')}</th><th className="num">{bi('quantity')}</th><th>{bi('unit')}</th><th className="num">{bi('price')}</th><th className="num">{bi('discount')}</th><th className="num">{bi('print.totalExVat')}</th><th className="num">{bi('vat')}</th><th className="num">{bi('total')}</th></tr></thead>
         <tbody>
           {s.lines.map((l: any, i: number) => (
-            <tr key={l.id}><td>{i + 1}</td><td>{l.description}{l.nameAr && <div dir="rtl">{l.nameAr}</div>}<div className="small">{l.sku}</div></td>
+            <tr key={l.id}><td>{i + 1}</td><td>{l.description}{l.nameAr && <div dir="rtl">{l.nameAr}</div>}{l.optionsText && <div className="small">{l.optionsText}</div>}{l.note && <div className="small">* {l.note}</div>}<div className="small">{l.sku}</div></td>
               <td className="num">{num(l.quantity)}</td><td>{l.unitCode}</td><td className="num">{money(l.unitPrice, '')}</td><td className="num">{money(l.discount, '')}</td>
               <td className="num">{money(l.netAmount, '')}</td><td className="num">{money(l.vatAmount, '')}<div className="small">{num(l.vatRate)}%</div></td><td className="num">{money(l.lineTotal, '')}</td></tr>
           ))}
@@ -123,6 +125,33 @@ export function InvoiceDoc({ data, paper, lang }: { data: any; paper: Paper; lan
       </div>
       {s.notes && <p>{s.notes}</p>}
       <p className="center">{c.invoiceFooter}{c.invoiceFooterAr && <><br /><span dir="rtl">{c.invoiceFooterAr}</span></>}</p>
+    </div>
+  );
+}
+
+/** Kitchen order ticket: items, sizes, add-ons and notes in large print, no prices. `data` is GET /sales/{id}. */
+export function KitchenTicketDoc({ data, lang }: { data: any; lang: Lang }) {
+  const s = data.sale;
+  return (
+    <div className="doc r80 kitchen">
+      <div className="center">
+        <div style={{ fontWeight: 800, fontSize: 16 }}>{biInline('cafe.kitchenTicket')}</div>
+        <div style={{ fontWeight: 800, fontSize: 20 }}>{s.number}</div>
+        {s.orderType && <div style={{ fontWeight: 800, fontSize: 16 }}>{biInline(s.orderType === 'takeaway' ? 'cafe.takeaway' : 'cafe.dineIn')}</div>}
+        <div>{dateTime(s.issuedAt, lang)}</div>
+      </div>
+      <table style={{ marginTop: 6, fontSize: 15 }}>
+        <tbody>
+          {s.lines.map((l: any) => (
+            <tr key={l.id}>
+              <td style={{ width: 36, fontWeight: 800, verticalAlign: 'top' }}>{num(l.quantity)}×</td>
+              <td><b>{l.description}</b>{l.nameAr && <div dir="rtl">{l.nameAr}</div>}{l.optionsText && <div>{l.optionsText}</div>}{l.note && <div style={{ fontWeight: 700 }}>* {l.note}</div>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {s.notes && <div style={{ marginTop: 6, fontWeight: 700, fontSize: 14 }}>{s.notes}</div>}
+      {s.cashier && <div className="center small" style={{ marginTop: 4 }}>{s.cashier}</div>}
     </div>
   );
 }

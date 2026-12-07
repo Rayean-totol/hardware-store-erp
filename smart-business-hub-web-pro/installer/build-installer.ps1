@@ -1,6 +1,6 @@
-# Builds SmartBusinessHubWebPro-Setup.exe on Windows (needs: .NET 8 SDK, Node.js 18+/npm, NSIS 3 with makensis.exe on PATH,
+# Builds SmartBusinessHubWebPro-<version>-Setup.exe on Windows (needs: .NET 8 SDK, Node.js 18+/npm, NSIS 3 with makensis.exe on PATH,
 # and tar.exe, which ships with Windows 10 1803+). Same optional inputs as build-installer.sh:
-#   installer\keys\publickey.pem        Smart License Manager Pro PUBLIC key (never the private key)
+#   installer\vendor-publickey.pem    software owner's Smart License Manager Pro PUBLIC key (committed); installer\keys\publickey.pem overrides it
 #   installer\redist\vc_redist.x64.exe  Microsoft Visual C++ 2015-2022 x64 redistributable
 # Usage: powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 $ErrorActionPreference = 'Stop'
@@ -28,10 +28,11 @@ Copy-Item (Join-Path $Root 'frontend\dist') $www -Recurse
 Step '2/5 Web server'
 $pub = @('publish', (Join-Path $Root 'backend\src\SmartBusinessHub.Api'), '-c','Release','-r','win-x64','--self-contained','true','-o',(Join-Path $Stage 'app'))
 $key = Join-Path $Root 'installer\keys\publickey.pem'
+if (-not (Test-Path $key)) { $key = Join-Path $Root 'installer\vendor-publickey.pem' }
 if (Test-Path $key) {
-  if (Select-String -Path $key -Pattern 'PRIVATE KEY' -Quiet) { throw 'installer\keys\publickey.pem contains a PRIVATE key. Refusing to build.' }
+  if (Select-String -Path $key -Pattern 'PRIVATE KEY' -Quiet) { throw "$key contains a PRIVATE key. Refusing to build." }
   $pub += "-p:SlmPublicKeyPath=$key"; Write-Host '   embedding license PUBLIC key'
-} else { Write-Warning 'installer\keys\publickey.pem not found: transactions stay blocked until a build with the key is installed.' }
+} else { Write-Warning 'No license public key found: transactions stay blocked until a build with the key is installed.' }
 Run dotnet $pub
 Remove-Item (Join-Path $Stage 'app\*.pdb'), (Join-Path $Stage 'app\appsettings.Development.json') -ErrorAction SilentlyContinue
 
@@ -53,10 +54,10 @@ Remove-Item (Join-Path $Stage 'pgsql\bin\wx*.dll') -ErrorAction SilentlyContinue
 Step '5/5 Documentation and installer'
 Copy-Item (Join-Path $Root 'docs\*.md') (Join-Path $Stage 'docs')
 Copy-Item (Join-Path $Root 'installer\LICENSE-NOTICES.txt') (Join-Path $Stage 'docs')
-$defs = @("-DVERSION=$Version", "-DSTAGE=$Stage", "-DOUTFILE=$(Join-Path $Out 'SmartBusinessHubWebPro-Setup.exe')", "-DPGMAJOR=$PgMajor")
+$defs = @("-DVERSION=$Version", "-DSTAGE=$Stage", "-DOUTFILE=$(Join-Path $Out "SmartBusinessHubWebPro-$Version-Setup.exe")", "-DPGMAJOR=$PgMajor")
 $vc = Join-Path $Root 'installer\redist\vc_redist.x64.exe'
 if (Test-Path $vc) { $defs += "-DVCREDIST=$vc" } else { Write-Host '   NOTE: no bundled Visual C++ redistributable; setup asks for it when missing.' }
 Run makensis.exe ($defs + @('-V3', (Join-Path $Root 'installer\SmartBusinessHubWebPro.nsi')))
-$exe = Join-Path $Out 'SmartBusinessHubWebPro-Setup.exe'
-(Get-FileHash $exe -Algorithm SHA256).Hash.ToLower() + '  SmartBusinessHubWebPro-Setup.exe' | Set-Content "$exe.sha256"
+$exe = Join-Path $Out "SmartBusinessHubWebPro-$Version-Setup.exe"
+(Get-FileHash $exe -Algorithm SHA256).Hash.ToLower() + "  SmartBusinessHubWebPro-$Version-Setup.exe" | Set-Content "$exe.sha256"
 Get-Item $exe | Format-List Name, Length, LastWriteTime

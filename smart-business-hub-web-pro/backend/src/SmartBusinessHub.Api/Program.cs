@@ -129,8 +129,8 @@ app.Use(async (ctx, next) =>
     h["X-Frame-Options"] = "DENY";
     h["Referrer-Policy"] = "same-origin";
     h["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()";
-    h["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; " +
-                                   "connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+    h["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; " +
+                                   "worker-src 'self' blob:; connect-src 'self' blob: data:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
     // CSRF: state-changing API calls must carry a custom header, which browsers never attach cross-site
     // without a CORS preflight (and no cross-origin requests are allowed). Session cookie is SameSite=Strict too.
     if (ctx.Request.Path.StartsWithSegments("/api") && !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method)
@@ -144,8 +144,16 @@ app.Use(async (ctx, next) =>
 });
 app.UseRateLimiter();
 app.UseDefaultFiles();
+var contentTypes = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+// Offline OCR / PDF reading assets (served locally, never from the internet).
+contentTypes.Mappings[".mjs"] = "text/javascript";
+contentTypes.Mappings[".bcmap"] = "application/octet-stream";
+contentTypes.Mappings[".pfb"] = "application/octet-stream";
+contentTypes.Mappings[".wasm"] = "application/wasm";
+contentTypes.Mappings[".gz"] = "application/gzip";
 app.UseStaticFiles(new StaticFileOptions
 {
+    ContentTypeProvider = contentTypes,
     OnPrepareResponse = c =>
     {
         if (c.File.Name is "sw.js" or "index.html" or "manifest.webmanifest") c.Context.Response.Headers.CacheControl = "no-cache";

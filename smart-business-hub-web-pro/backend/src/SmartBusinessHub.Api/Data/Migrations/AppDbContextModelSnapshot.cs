@@ -703,6 +703,10 @@ namespace SmartBusinessHub.Api.Data.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("invoice_footer_ar");
 
+                    b.Property<bool>("KitchenTicketAuto")
+                        .HasColumnType("boolean")
+                        .HasColumnName("kitchen_ticket_auto");
+
                     b.Property<string>("LogoPath")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -723,6 +727,14 @@ namespace SmartBusinessHub.Api.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("phone");
+
+                    b.Property<string>("PosMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("retail")
+                        .HasColumnName("pos_mode");
 
                     b.Property<bool>("PricesIncludeVat")
                         .HasColumnType("boolean")
@@ -1668,6 +1680,12 @@ namespace SmartBusinessHub.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("track_batches");
 
+                    b.Property<bool>("TrackStock")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("track_stock");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -1756,6 +1774,62 @@ namespace SmartBusinessHub.Api.Data.Migrations
                         .HasDatabaseName("ix_product_barcodes_product_id");
 
                     b.ToTable("product_barcodes", (string)null);
+                });
+
+            modelBuilder.Entity("SmartBusinessHub.Api.Domain.ProductOption", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameAr")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("price");
+
+                    b.Property<long>("ProductId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Id")
+                        .HasName("pk_product_options");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_product_options_product_id");
+
+                    b.ToTable("product_options", (string)null);
                 });
 
             modelBuilder.Entity("SmartBusinessHub.Api.Domain.ProductPriceHistory", b =>
@@ -2218,6 +2292,11 @@ namespace SmartBusinessHub.Api.Data.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("number");
 
+                    b.Property<string>("OrderType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("order_type");
+
                     b.Property<long?>("OriginalSaleId")
                         .HasColumnType("bigint")
                         .HasColumnName("original_sale_id");
@@ -2336,6 +2415,16 @@ namespace SmartBusinessHub.Api.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("net_amount");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("OptionsText")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("options_text");
 
                     b.Property<long?>("OriginalLineId")
                         .HasColumnType("bigint")
@@ -3267,6 +3356,16 @@ namespace SmartBusinessHub.Api.Data.Migrations
                         .HasConstraintName("fk_product_barcodes_products_product_id");
                 });
 
+            modelBuilder.Entity("SmartBusinessHub.Api.Domain.ProductOption", b =>
+                {
+                    b.HasOne("SmartBusinessHub.Api.Domain.Product", null)
+                        .WithMany("Options")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_options_products_product_id");
+                });
+
             modelBuilder.Entity("SmartBusinessHub.Api.Domain.ProductUnit", b =>
                 {
                     b.HasOne("SmartBusinessHub.Api.Domain.Product", null)
@@ -3495,6 +3594,8 @@ namespace SmartBusinessHub.Api.Data.Migrations
             modelBuilder.Entity("SmartBusinessHub.Api.Domain.Product", b =>
                 {
                     b.Navigation("Barcodes");
+
+                    b.Navigation("Options");
 
                     b.Navigation("Units");
                 });

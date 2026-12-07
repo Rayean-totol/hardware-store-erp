@@ -4,17 +4,18 @@ using SmartBusinessHub.Api.Domain;
 
 namespace SmartBusinessHub.Api.Services;
 
-public record SaleLineRequest(long ProductId, long? UnitId, decimal Quantity, decimal? UnitPrice, decimal Discount = 0);
+public record SaleLineRequest(long ProductId, long? UnitId, decimal Quantity, decimal? UnitPrice, decimal Discount = 0,
+    long? SizeOptionId = null, List<long>? AddonIds = null, string? Note = null);
 public record PaymentRequest(string Method, decimal Amount, long? AccountId = null, string? Reference = null);
 public record SaleRequest(
     List<SaleLineRequest> Lines, List<PaymentRequest> Payments, long? CustomerId = null, long? ProjectId = null,
     long? WarehouseId = null, string PriceMode = "retail", bool? PricesIncludeVat = null, string InvoiceKind = "simplified",
-    string? Notes = null, string? ClientUuid = null, long? SourceDocumentId = null);
+    string? Notes = null, string? ClientUuid = null, long? SourceDocumentId = null, string? OrderType = null);
 public record ReturnLineRequest(long SaleLineId, decimal Quantity);
 public record SaleReturnRequest(long SaleId, List<ReturnLineRequest> Lines, string RefundMethod, long? AccountId = null, string? Reason = null);
 
 public record PricedLine(Product Product, long UnitId, string UnitCode, decimal Factor, decimal Quantity, decimal UnitPrice,
-    decimal Discount, decimal VatRate, Money.LineAmounts Amounts);
+    decimal Discount, decimal VatRate, Money.LineAmounts Amounts, string Description = "", string? OptionsText = null, string? Note = null);
 
 public class SalesService(AppDbContext db, StockService stock, LedgerService ledger, NumberingService numbers,
     SettingsService settings, ICurrentUser user, AuditService audit)
@@ -22,7 +23,7 @@ public class SalesService(AppDbContext db, StockService stock, LedgerService led
     /// <summary>Resolves the price for one line from the catalog (customer price, unit price, wholesale/retail).</summary>
     public async Task<PricedLine> PriceLineAsync(SaleLineRequest r, string priceMode, bool pricesIncludeVat, Customer? customer, bool allowOverride)
     {
-        var p = await db.Products.Include(x => x.Units).ThenInclude(u => u.Unit).Include(x => x.BaseUnit)
+        var p = await db.Products.Include(x => x.Units).ThenInclude(u => u.Unit).Include(x => x.BaseUnit).Include(x => x.Options)
                     .FirstOrDefaultAsync(x => x.Id == r.ProductId) ?? throw new BusinessException($"Product {r.ProductId} not found.");
         if (!p.Active) throw new BusinessException($"'{p.NameEn}' is inactive and cannot be sold.");
         var unitId = r.UnitId ?? p.BaseUnitId;
@@ -45,6 +46,26 @@ public class SalesService(AppDbContext db, StockService stock, LedgerService led
             catalogPrice = unitWholesale ?? Money.R2((p.WholesalePrice > 0 ? p.WholesalePrice : p.SellingPrice) * factor);
         else catalogPrice = unitRetail ?? Money.R2(p.SellingPrice * factor);
 
+        // Sizes and add-ons: priced from the catalog on the server, never from the browser.
+        var description = p.NameEn; var optionTexts = new List<string>();
+        if (r.SizeOptionId is not null || r.AddonIds is { Count: > 0 })
+        {
+            if (unitId != p.BaseUnitId) throw new BusinessException($"Sizes and add-ons apply to the base unit of '{p.NameEn}' only.");
+            if (custPrice is not null || priceMode == "wholesale") throw new BusinessException("Sizes and add-ons use retail prices only.");
+        }
+        if (r.SizeOptionId is { } sid)
+        {
+            var size = p.Options.FirstOrDefault(o => o.Id == sid && o.Kind == "size" && o.Active) ?? throw new BusinessException($"This size is not available for '{p.NameEn}'.");
+            catalogPrice = size.Price; description = $"{p.NameEn} - {size.Name}"; optionTexts.Add(size.Name + (size.NameAr is { } sa ? " / " + sa : ""));
+        }
+        foreach (var aid in (r.AddonIds ?? new()).Distinct())
+        {
+            var addon = p.Options.FirstOrDefault(o => o.Id == aid && o.Kind == "addon" && o.Active) ?? throw new BusinessException($"This add-on is not available for '{p.NameEn}'.");
+            catalogPrice += addon.Price; optionTexts.Add($"+ {addon.Name}{(addon.NameAr is { } aa ? " / " + aa : "")}{(addon.Price > 0 ? " " + addon.Price.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "")}");
+        }
+        var note = string.IsNullOrWhiteSpace(r.Note) ? null : r.Note.Trim();
+        if (note is { Length: > 300 }) throw new BusinessException("Item note is too long (max 300 characters).");
+
         var price = catalogPrice;
         if (r.UnitPrice is { } given && given != catalogPrice)
         {
@@ -52,19 +73,22 @@ public class SalesService(AppDbContext db, StockService stock, LedgerService led
             price = given;
         }
         var amounts = Money.Line(r.Quantity, price, r.Discount, p.VatRate, pricesIncludeVat);
-        return new PricedLine(p, unitId, unitCode, factor, r.Quantity, price, r.Discount, p.VatRate, amounts);
+        var optionsText = optionTexts.Count == 0 ? null : string.Join("; ", optionTexts);
+        if (optionsText is { Length: > 500 }) optionsText = optionsText[..500];
+        return new PricedLine(p, unitId, unitCode, factor, r.Quantity, price, r.Discount, p.VatRate, amounts, description, optionsText, note);
     }
 
     public async Task<object> PreviewAsync(SaleRequest req)
     {
         var s = await settings.GetAsync();
         var incl = req.PricesIncludeVat ?? s.PricesIncludeVat;
+        if (req.OrderType is not (null or "dine_in" or "takeaway")) throw new BusinessException("Order type must be dine_in or takeaway.");
         var customer = req.CustomerId is { } cid ? await db.Customers.FindAsync(cid) : null;
         var lines = new List<PricedLine>();
         foreach (var l in req.Lines) lines.Add(await PriceLineAsync(l, req.PriceMode, incl, customer, true));
         return new
         {
-            lines = lines.Select(l => new { productId = l.Product.Id, l.UnitPrice, l.Quantity, l.Discount, l.VatRate, net = l.Amounts.Net, vat = l.Amounts.Vat, total = l.Amounts.Total }),
+            lines = lines.Select(l => new { productId = l.Product.Id, l.Description, l.OptionsText, l.UnitPrice, l.Quantity, l.Discount, l.VatRate, net = l.Amounts.Net, vat = l.Amounts.Vat, total = l.Amounts.Total }),
             subtotal = lines.Sum(l => l.Amounts.Net), vatTotal = lines.Sum(l => l.Amounts.Vat), total = lines.Sum(l => l.Amounts.Total),
             discountTotal = lines.Sum(l => l.Discount),
         };
@@ -81,6 +105,7 @@ public class SalesService(AppDbContext db, StockService stock, LedgerService led
         }
         if (req.PriceMode is not ("retail" or "wholesale")) throw new BusinessException("Price mode must be retail or wholesale.");
         if (req.InvoiceKind is not ("simplified" or "standard")) throw new BusinessException("Invoice kind must be simplified or standard.");
+        if (req.OrderType is not (null or "dine_in" or "takeaway")) throw new BusinessException("Order type must be dine_in or takeaway.");
         if (req.Lines.Any(l => l.Discount > 0) && !user.Has("pos.discount")) throw new BusinessException("You are not allowed to give discounts.", "forbidden_discount");
 
         var s = await settings.GetAsync();
@@ -136,12 +161,12 @@ public class SalesService(AppDbContext db, StockService stock, LedgerService led
             InvoiceKind = req.InvoiceKind, BranchId = branchId, WarehouseId = warehouseId, CustomerId = customer?.Id, ProjectId = req.ProjectId,
             PriceMode = req.PriceMode, PricesIncludeVat = incl, Subtotal = subtotal, VatTotal = vatTotal, Total = total,
             DiscountTotal = lines.Sum(l => l.Discount), PaidAmount = nonCash + cashApplied, ChangeAmount = change,
-            Notes = req.Notes, CashierId = user.UserId, SourceDocumentId = req.SourceDocumentId,
+            Notes = req.Notes, OrderType = req.OrderType, CashierId = user.UserId, SourceDocumentId = req.SourceDocumentId,
         };
         foreach (var l in lines)
             sale.Lines.Add(new SaleLine
             {
-                ProductId = l.Product.Id, Description = l.Product.NameEn, UnitId = l.UnitId, UnitCode = l.UnitCode, Factor = l.Factor,
+                ProductId = l.Product.Id, Description = l.Description.Length > 0 ? l.Description : l.Product.NameEn, OptionsText = l.OptionsText, Note = l.Note, UnitId = l.UnitId, UnitCode = l.UnitCode, Factor = l.Factor,
                 Quantity = l.Quantity, UnitPrice = l.UnitPrice, Discount = l.Discount, VatRate = l.VatRate,
                 NetAmount = l.Amounts.Net, VatAmount = l.Amounts.Vat, LineTotal = l.Amounts.Total,
                 CostAmount = Money.R2(l.Quantity * l.Factor * l.Product.AverageCost),
@@ -170,7 +195,8 @@ public class SalesService(AppDbContext db, StockService stock, LedgerService led
         db.Sales.Add(sale);
         await db.SaveChangesAsync();
 
-        foreach (var l in sale.Lines)
+        var untracked = lines.Where(l => !l.Product.TrackStock).Select(l => l.Product.Id).ToHashSet();
+        foreach (var l in sale.Lines.Where(l => !untracked.Contains(l.ProductId)))
             await stock.ApplyAsync(new(l.ProductId, warehouseId, null, -(l.Quantity * l.Factor), l.Factor == 0 ? 0 : l.CostAmount / (l.Quantity * l.Factor),
                 MovementTypes.Sale, "sale", sale.Id, sale.Number));
 
@@ -243,7 +269,7 @@ public class SalesService(AppDbContext db, StockService stock, LedgerService led
             }
             ret.Lines.Add(new SaleLine
             {
-                ProductId = ol.ProductId, Description = ol.Description, UnitId = ol.UnitId, UnitCode = ol.UnitCode, Factor = ol.Factor,
+                ProductId = ol.ProductId, Description = ol.Description, OptionsText = ol.OptionsText, UnitId = ol.UnitId, UnitCode = ol.UnitCode, Factor = ol.Factor,
                 Quantity = rl.Quantity, UnitPrice = ol.UnitPrice, Discount = disc, VatRate = ol.VatRate,
                 NetAmount = net, VatAmount = vat, LineTotal = net + vat, CostAmount = cost, OriginalLineId = ol.Id,
             });
@@ -262,7 +288,9 @@ public class SalesService(AppDbContext db, StockService stock, LedgerService led
         db.Sales.Add(ret);
         await db.SaveChangesAsync();
 
-        foreach (var l in ret.Lines)
+        var retIds = ret.Lines.Select(l => l.ProductId).Distinct().ToList();
+        var untrackedRet = (await db.Products.Where(p => retIds.Contains(p.Id) && !p.TrackStock).Select(p => p.Id).ToListAsync()).ToHashSet();
+        foreach (var l in ret.Lines.Where(l => !untrackedRet.Contains(l.ProductId)))
         {
             var qty = l.Quantity * l.Factor;
             await stock.ApplyAsync(new(l.ProductId, ret.WarehouseId, null, qty, qty == 0 ? 0 : l.CostAmount / qty, MovementTypes.SaleReturn, "sale", ret.Id, ret.Number));

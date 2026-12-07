@@ -15,7 +15,8 @@ public record BranchRequest(string Code, string Name, string? NameAr, string? Ad
 public record WarehouseRequest(long BranchId, string Code, string Name, bool Active);
 public record SettingsRequest(string Name, string? NameAr, string? VatNumber, string? CrNumber, string? Address, string? AddressAr, string? Phone, string? Email,
     decimal DefaultVatRate, bool PricesIncludeVat, string BusinessType, List<string> EnabledModules, bool AllowNegativeStock, string? InvoiceFooter,
-    string? InvoiceFooterAr, string? SupportContact, string BackupTime, bool ScheduledBackupEnabled, int BackupKeepCount);
+    string? InvoiceFooterAr, string? SupportContact, string BackupTime, bool ScheduledBackupEnabled, int BackupKeepCount,
+    string? PosMode = null, bool? KitchenTicketAuto = null);
 public record SequenceRequest(string Prefix, long NextNumber, int Padding);
 public record LicenseTextRequest(string License);
 
@@ -27,7 +28,7 @@ public static class AdminEndpoints
         api.MapGet("/permissions", () => Permissions.All.Select(p => new { code = p.Code, group = p.Group })).Perm("roles.manage");
 
         api.MapGet("/users", async (AppDbContext db) => await db.Users.Include(u => u.Role).OrderBy(u => u.Username)
-            .Select(u => new { u.Id, u.Username, u.FullName, u.Phone, u.RoleId, role = u.Role!.Name, u.BranchId, u.Active, u.LastLoginAt, locked = u.LockedUntil > DateTime.UtcNow, u.MustChangePassword })
+            .Select(u => new { u.Id, u.Username, u.FullName, u.Phone, u.RoleId, role = u.Role!.Name, u.BranchId, u.Active, u.LastLoginAt, locked = u.LockedUntil != null && u.LockedUntil > DateTime.UtcNow, u.MustChangePassword })
             .ToListAsync()).Perm("users.manage");
 
         api.MapPost("/users", async (UserRequest r, AppDbContext db, AuthService auth, AuditService audit, LicenseService lic) =>
@@ -131,12 +132,15 @@ public static class AdminEndpoints
             if (r.DefaultVatRate < 0 || r.DefaultVatRate > 100) throw new BusinessException("VAT rate is invalid.");
             if (!TimeOnly.TryParse(r.BackupTime, out _)) throw new BusinessException("Backup time must be HH:mm.");
             if (r.VatNumber is { Length: > 0 } v && (v.Length != 15 || !v.All(char.IsDigit))) throw new BusinessException("VAT number must be 15 digits.");
+            if (r.PosMode is not (null or "retail" or "cafeteria")) throw new BusinessException("POS mode must be retail or cafeteria.");
             var unknown = r.EnabledModules.Except(Modules.All).ToList();
             if (unknown.Count > 0) throw new BusinessException("Unknown modules: " + string.Join(", ", unknown));
             s.Name = r.Name.Trim(); s.NameAr = r.NameAr; s.VatNumber = r.VatNumber; s.CrNumber = r.CrNumber; s.Address = r.Address; s.AddressAr = r.AddressAr;
             s.Phone = r.Phone; s.Email = r.Email; s.DefaultVatRate = r.DefaultVatRate; s.PricesIncludeVat = r.PricesIncludeVat; s.BusinessType = r.BusinessType;
             s.EnabledModules = r.EnabledModules; s.AllowNegativeStock = r.AllowNegativeStock; s.InvoiceFooter = r.InvoiceFooter; s.InvoiceFooterAr = r.InvoiceFooterAr;
             s.SupportContact = r.SupportContact; s.BackupTime = r.BackupTime; s.ScheduledBackupEnabled = r.ScheduledBackupEnabled; s.BackupKeepCount = Math.Clamp(r.BackupKeepCount, 3, 365);
+            if (r.PosMode is { } pm) s.PosMode = pm;
+            if (r.KitchenTicketAuto is { } kt) s.KitchenTicketAuto = kt;
             audit.Log("settings.update", "settings", s.Id, r);
             await db.SaveChangesAsync();
             return Results.Ok();

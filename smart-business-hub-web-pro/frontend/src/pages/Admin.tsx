@@ -161,7 +161,7 @@ export function Audit() {
 
 // ---------------------------------------------------------------- settings
 const modules = ['pos', 'sales', 'quotations', 'purchases', 'inventory', 'accounting', 'reports', 'customers', 'suppliers', 'locker', 'multi_branch', 'hardware', 'batches_expiry'];
-const businessTypes = ['supermarket', 'grocery', 'hardware', 'building_materials', 'electrical', 'plumbing', 'bakery', 'wholesale', 'retail', 'general_trading'];
+const businessTypes = ['supermarket', 'grocery', 'hardware', 'building_materials', 'electrical', 'plumbing', 'cafeteria', 'bakery', 'wholesale', 'retail', 'general_trading'];
 
 export function Settings() {
   const { t } = useI18n();
@@ -209,6 +209,13 @@ export function Settings() {
           <Check label={t('setup.pricesIncludeVat')} checked={f.pricesIncludeVat} onChange={(v) => setF({ ...f, pricesIncludeVat: v })} />
           <Check label={t('set.negativeStock')} checked={f.allowNegativeStock} onChange={(v) => setF({ ...f, allowNegativeStock: v })} />
           <Check label={t('set.backupEnabled')} checked={f.scheduledBackupEnabled} onChange={(v) => setF({ ...f, scheduledBackupEnabled: v })} />
+          <Field label={t('set.posMode')}>
+            <Select value={f.posMode ?? 'retail'} onChange={set('posMode')}>
+              <option value="retail">{t('set.posRetail')}</option>
+              <option value="cafeteria">{t('set.posCafeteria')}</option>
+            </Select>
+          </Field>
+          <Check label={t('set.kitchenAuto')} checked={!!f.kitchenTicketAuto} onChange={(v) => setF({ ...f, kitchenTicketAuto: v })} />
         </div>
       )}
       {tab === 'modules' && (

@@ -16,3 +16,7 @@ backend/licensing-keys/*.pem
 backend/src/SmartBusinessHub.Api/wwwroot/
 installer/keys/
 installer/redist/
+
+# Offline PDF/OCR assets, copied from node_modules at build time
+frontend/public/ocr/
+frontend/public/pdfjs/

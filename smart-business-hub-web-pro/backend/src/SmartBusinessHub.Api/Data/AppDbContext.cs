@@ -20,6 +20,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Brand> Brands => Set<Brand>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductBarcode> ProductBarcodes => Set<ProductBarcode>();
+    public DbSet<ProductOption> ProductOptions => Set<ProductOption>();
     public DbSet<ProductUnit> ProductUnits => Set<ProductUnit>();
     public DbSet<ProductPriceHistory> ProductPriceHistory => Set<ProductPriceHistory>();
     public DbSet<MasterProduct> MasterProducts => Set<MasterProduct>();
@@ -90,6 +91,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         m.Entity<Product>().HasMany(x => x.Barcodes).WithOne().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
         m.Entity<Product>().HasMany(x => x.Units).WithOne().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
         m.Entity<ProductBarcode>().HasIndex(x => x.Barcode).IsUnique();
+        m.Entity<Product>().HasMany(x => x.Options).WithOne().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+        m.Entity<Product>().Property(x => x.TrackStock).HasDefaultValue(true).HasSentinel(true);
+        m.Entity<ProductOption>().HasIndex(x => x.ProductId);
+        m.Entity<ProductOption>().Property(x => x.Kind).HasMaxLength(10);
+        m.Entity<ProductOption>().Property(x => x.Name).HasMaxLength(100);
+        m.Entity<ProductOption>().Property(x => x.NameAr).HasMaxLength(100);
+        m.Entity<CompanySettings>().Property(x => x.PosMode).HasMaxLength(20).HasDefaultValue("retail");
+        m.Entity<Sale>().Property(x => x.OrderType).HasMaxLength(20);
+        m.Entity<SaleLine>().Property(x => x.OptionsText).HasMaxLength(500);
+        m.Entity<SaleLine>().Property(x => x.Note).HasMaxLength(300);
         m.Entity<ProductUnit>().HasIndex(x => new { x.ProductId, x.UnitId }).IsUnique();
         m.Entity<ProductPriceHistory>().HasIndex(x => x.ProductId);
         m.Entity<MasterProduct>().HasIndex(x => x.Barcode);

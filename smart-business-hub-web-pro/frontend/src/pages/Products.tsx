@@ -59,8 +59,11 @@ export function ProductForm({ id, onClose, onSaved }: { id: number | null; onClo
   const { t, lang } = useI18n();
   const { can, me } = useAuth();
   const toast = useToast();
-  const [tab, setTab] = useState<'general' | 'pricing' | 'units' | 'stock' | 'history'>('general');
+  const [tab, setTab] = useState<'general' | 'pricing' | 'units' | 'options' | 'stock' | 'history'>('general');
   const [f, setF] = useState({ ...blank, vatRate: String(me?.company.defaultVatRate ?? 15) });
+  type Opt = { kind: 'size' | 'addon'; name: string; nameAr: string; price: string; active: boolean };
+  const [opts, setOpts] = useState<Opt[]>([]);
+  const [trackStock, setTrackStock] = useState(true);
   const [units, setUnits] = useState<{ unitId: string; factor: string; sellingPrice: string; wholesalePrice: string }[]>([]);
   const [detail, setDetail] = useState<any>(null);
   const [dups, setDups] = useState<any[]>([]);
@@ -83,6 +86,8 @@ export function ProductForm({ id, onClose, onSaved }: { id: number | null; onClo
         categoryId: p.categoryId ? String(p.categoryId) : '', brandId: p.brandId ? String(p.brandId) : '', baseUnitId: String(p.baseUnitId), size: p.size ?? '', variant: p.variant ?? '',
         purchasePrice: String(p.purchasePrice), sellingPrice: String(p.sellingPrice), wholesalePrice: String(p.wholesalePrice), vatRate: String(p.vatRate), minStock: String(p.minStock),
         rackLocation: p.rackLocation ?? '', trackBatches: p.trackBatches, active: p.active, barcodes: p.barcodes.map((b: any) => b.barcode).join('\n'), version: p.version });
+      setOpts((p.options ?? []).map((o: any) => ({ kind: o.kind, name: o.name, nameAr: o.nameAr ?? '', price: String(o.price), active: o.active })));
+      setTrackStock(p.trackStock ?? true);
       setUnits(p.units.map((u: any) => ({ unitId: String(u.unitId), factor: String(u.factor), sellingPrice: u.sellingPrice == null ? '' : String(u.sellingPrice), wholesalePrice: u.wholesalePrice == null ? '' : String(u.wholesalePrice) })));
     }).catch((e) => setErr(errMsg(e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -101,7 +106,8 @@ export function ProductForm({ id, onClose, onSaved }: { id: number | null; onClo
     try {
       const body = { ...f, sku: f.sku || null, categoryId: f.categoryId || null, brandId: f.brandId || null, baseUnitId: f.baseUnitId, vatRate: f.vatRate === '' ? null : f.vatRate,
         barcodes: f.barcodes.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
-        units: units.filter((u) => u.unitId && u.factor).map((u) => ({ unitId: u.unitId, factor: u.factor, sellingPrice: u.sellingPrice || null, wholesalePrice: u.wholesalePrice || null })) };
+        units: units.filter((u) => u.unitId && u.factor).map((u) => ({ unitId: u.unitId, factor: u.factor, sellingPrice: u.sellingPrice || null, wholesalePrice: u.wholesalePrice || null })),
+        trackStock, options: opts.filter((o) => o.name.trim()).map((o) => ({ kind: o.kind, name: o.name.trim(), nameAr: o.nameAr.trim() || null, price: o.price || '0', active: o.active })) };
       const r = id ? await api.put<{ id: number }>('/products/' + id, body) : await api.post<{ id: number }>('/products', body);
       if (image) { const fd = new FormData(); fd.append('file', image); await api.upload(`/products/${r.id}/image`, fd); }
       toast(t('saved')); onSaved(r); onClose();
@@ -111,7 +117,7 @@ export function ProductForm({ id, onClose, onSaved }: { id: number | null; onClo
     <Modal size="mid" title={id ? t('prod.edit') : t('prod.new')} onClose={onClose}
       footer={<><button className="btn" onClick={onClose}>{t('cancel')}</button>{canEdit && <button className="btn primary" disabled={busy} onClick={() => void save()}>{t('save')}</button>}</>}>
       <Tabs value={tab} onChange={setTab} items={[
-        { id: 'general', label: t('prod.general') }, { id: 'pricing', label: t('prod.pricing') }, { id: 'units', label: t('prod.units') },
+        { id: 'general', label: t('prod.general') }, { id: 'pricing', label: t('prod.pricing') }, { id: 'units', label: t('prod.units') }, { id: 'options', label: t('prod.options') },
         ...(id ? [{ id: 'stock' as const, label: t('prod.stockInfo') }, { id: 'history' as const, label: t('prod.priceHistory') }] : []),
       ]} />
       {err && <Alert kind="err">{err}</Alert>}
@@ -139,6 +145,7 @@ export function ProductForm({ id, onClose, onSaved }: { id: number | null; onClo
             <div className="stack" style={{ justifyContent: 'end' }}>
               <Check label={t('prod.trackBatches')} checked={f.trackBatches} onChange={(v) => setF({ ...f, trackBatches: v })} />
               <Check label={t('active')} checked={f.active} onChange={(v) => setF({ ...f, active: v })} />
+              <Check label={t('prod.trackStock')} checked={trackStock} onChange={setTrackStock} />
             </div>
           </div>
         )}
@@ -167,6 +174,30 @@ export function ProductForm({ id, onClose, onSaved }: { id: number | null; onClo
             ))}
             <div><button className="btn" onClick={() => setUnits([...units, { unitId: '', factor: '', sellingPrice: '', wholesalePrice: '' }])}><Plus size={14} />{t('add')}</button></div>
             <p className="small muted">1 {t('unit')} = N × {allUnits?.find((a) => String(a.id) === f.baseUnitId)?.code}</p>
+          </div>
+        )}
+        {tab === 'options' && (
+          <div className="stack">
+            <p className="small muted">{t('prod.optionsHint')}</p>
+            {opts.map((o, i) => {
+              const up = (k: keyof Opt, v: any) => setOpts(opts.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+              return (
+                <div key={i} className="grid4" style={{ alignItems: 'end' }}>
+                  <Field label={t('type')}><Select value={o.kind} onChange={(e) => up('kind', e.target.value)}><option value="size">{t('cafe.size')}</option><option value="addon">{t('cafe.addon')}</option></Select></Field>
+                  <Field label={t('nameEn')}><Input value={o.name} maxLength={100} onChange={(e) => up('name', e.target.value)} /></Field>
+                  <Field label={t('nameAr')}><Input dir="rtl" value={o.nameAr} maxLength={100} onChange={(e) => up('nameAr', e.target.value)} /></Field>
+                  <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'end' }}>
+                    <Field label={t('price')}><Input inputMode="decimal" value={o.price} onChange={(e) => up('price', e.target.value)} disabled={!canPrice} /></Field>
+                    <Check label={t('active')} checked={o.active} onChange={(v) => up('active', v)} />
+                    <button className="btn danger sm" onClick={() => setOpts(opts.filter((_, j) => j !== i))}>{t('delete')}</button>
+                  </div>
+                </div>
+              );
+            })}
+            <div className="row">
+              <button className="btn" onClick={() => setOpts([...opts, { kind: 'size', name: '', nameAr: '', price: '', active: true }])}><Plus size={14} />{t('cafe.size')}</button>
+              <button className="btn" onClick={() => setOpts([...opts, { kind: 'addon', name: '', nameAr: '', price: '', active: true }])}><Plus size={14} />{t('cafe.addon')}</button>
+            </div>
           </div>
         )}
       </fieldset>

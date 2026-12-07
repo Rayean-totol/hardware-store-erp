@@ -67,7 +67,7 @@ Linux:
 cp /secure/location/publickey.pem installer/keys/publickey.pem   # PUBLIC key only
 cp /downloads/vc_redist.x64.exe installer/redist/                # optional
 installer/build-installer.sh
-# -> artifacts/SmartBusinessHubWebPro-Setup.exe and .sha256
+# -> artifacts/SmartBusinessHubWebPro-<version>-Setup.exe and .sha256 (vendor public key from installer/vendor-publickey.pem embedded; installer/keys/publickey.pem overrides it)
 ```
 
 Windows (PowerShell, with `makensis.exe` on PATH):
@@ -86,7 +86,7 @@ The script:
 
 **Signing keys:** the private signing key belongs only in Smart License Manager Pro on the vendor's machine. Never copy it into this repository, a build machine's source tree or an installer.
 
-**Code signing (recommended):** sign `SmartBusinessHubWebPro-Setup.exe`, `SmartBusinessHub.Api.exe` and `SBHWebProManager.exe` with your Authenticode certificate (`signtool sign /fd SHA256 /tr <timestamp-url> /td SHA256 …`). Unsigned installers trigger SmartScreen warnings.
+**Code signing (recommended):** sign `SmartBusinessHubWebPro-<version>-Setup.exe`, `SmartBusinessHub.Api.exe` and `SBHWebProManager.exe` with your Authenticode certificate (`signtool sign /fd SHA256 /tr <timestamp-url> /td SHA256 …`). Unsigned installers trigger SmartScreen warnings.
 
 ## 6. Deployment options
 
