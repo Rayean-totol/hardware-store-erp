@@ -155,12 +155,9 @@ export function photoCells(px: Uint8ClampedArray, W: number, H: number, text: Bo
       if (cy >= 0 && cy < rows && cx >= 0 && cx < cols) on[cy * cols + cx] = 0;
     }
   }
-  // Connected components (4-neighbour), with a 1-cell closing so small gaps inside a photo do not split it.
-  const closed = on.slice();
-  for (let cy = 1; cy < rows - 1; cy++) for (let cx = 1; cx < cols - 1; cx++) {
-    const i = cy * cols + cx;
-    if (!on[i] && ((on[i - 1] && on[i + 1]) || (on[i - cols] && on[i + cols]))) closed[i] = 1;
-  }
+  // Connected components (4-neighbour). No closing step: menus often leave only a few pixels between two photos or a
+  // photo and its text, and holes inside a photo (a white plate) do not change the bounding box.
+  const closed = on;
   const seen = new Uint8Array(cols * rows);
   const boxes: Box[] = [];
   for (let i = 0; i < closed.length; i++) {
@@ -178,7 +175,7 @@ export function photoCells(px: Uint8ClampedArray, W: number, H: number, text: Bo
     }
     const bw = (maxX - minX + 1) * C, bh = (maxY - minY + 1) * C;
     const fill = count / ((maxX - minX + 1) * (maxY - minY + 1));
-    if (bw * bh < W * H * 0.012 || fill < 0.45) continue;
+    if (bw * bh < W * H * 0.004 || bw < C * 3 || bh < C * 3 || fill < 0.45) continue;
     if (bw / bh > 4 || bh / bw > 4) continue;
     if (bw * bh > W * H * 0.7) continue;
     boxes.push({ x: minX * C, y: minY * C, w: Math.min(W, bw), h: Math.min(H, bh) });

@@ -104,7 +104,7 @@ Page custom NetworkPage NetworkPageLeave
 ; ------------------------------------------------------------------ init
 Function .onInit
   ${IfNot} ${RunningX64}
-    MessageBox MB_ICONSTOP /SD IDOK "${PRODUCT} requires 64-bit Windows 10 or later."
+    MessageBox MB_ICONSTOP "${PRODUCT} requires 64-bit Windows 10 or later." /SD IDOK
     Abort
   ${EndIf}
   SetRegView 64
@@ -166,7 +166,7 @@ Function NetworkPageLeave
   ${NSD_GetText} $PortField $0
   ${If} $0 < 1024
   ${OrIf} $0 > 65535
-    MessageBox MB_ICONEXCLAMATION /SD IDOK "Enter a port between 1024 and 65535."
+    MessageBox MB_ICONEXCLAMATION "Enter a port between 1024 and 65535." /SD IDOK
     Abort
   ${EndIf}
   StrCpy $AppPort $0
@@ -193,11 +193,11 @@ Function EnsureVcRuntime
     ${If} $1 != 0
     ${AndIf} $1 != 3010
     ${AndIf} $1 != 1638
-      MessageBox MB_ICONSTOP /SD IDOK "The Microsoft Visual C++ runtime could not be installed (code $1). Nothing else was changed."
+      MessageBox MB_ICONSTOP "The Microsoft Visual C++ runtime could not be installed (code $1). Nothing else was changed." /SD IDOK
       Abort
     ${EndIf}
   !else
-    MessageBox MB_ICONSTOP /SD IDOK "${PRODUCT} needs the Microsoft Visual C++ 2015-2022 Redistributable (x64).$\r$\n$\r$\nInstall it from Microsoft (https://aka.ms/vs/17/release/vc_redist.x64.exe) and run this setup again.$\r$\n$\r$\nNothing has been changed on this computer."
+    MessageBox MB_ICONSTOP "${PRODUCT} needs the Microsoft Visual C++ 2015-2022 Redistributable (x64).$\r$\n$\r$\nInstall it from Microsoft (https://aka.ms/vs/17/release/vc_redist.x64.exe) and run this setup again.$\r$\n$\r$\nNothing has been changed on this computer." /SD IDOK
     Abort
   !endif
 FunctionEnd
@@ -236,7 +236,7 @@ Section "Install"
     ${If} ${FileExists} "$INSTDIR\app\license\publickey.pem"
     ${AndIfNot} ${FileExists} "$PLUGINSDIR\keep-license\publickey.pem"
       !insertmacro SetupLog "ERROR: could not copy the installed license public key aside. Nothing was replaced."
-      MessageBox MB_ICONSTOP /SD IDOK "Setup could not keep a copy of the installed license public key:$\r$\n$INSTDIR\app\license\publickey.pem$\r$\n$\r$\nNothing was changed. Close other programs and run setup again."
+      MessageBox MB_ICONSTOP "Setup could not keep a copy of the installed license public key:$\r$\n$INSTDIR\app\license\publickey.pem$\r$\n$\r$\nNothing was changed. Close other programs and run setup again." /SD IDOK
       Abort
     ${EndIf}
     StrCpy $KeptLicense "1"
@@ -276,9 +276,9 @@ Section "Install"
   Pop $0
   !insertmacro SetupLog "Server setup result: $0 (log: $DataRoot\logs\install-latest.log)"
   ${If} $0 == "2"
-    MessageBox MB_ICONEXCLAMATION /SD IDOK "${PRODUCT} was installed and its services were registered, but the web server has not answered yet.$\r$\n$\r$\nIt may still be starting. Open the Server Manager to check the status. Details: $DataRoot\logs\install-latest.log"
+    MessageBox MB_ICONEXCLAMATION "${PRODUCT} was installed and its services were registered, but the web server has not answered yet.$\r$\n$\r$\nIt may still be starting. Open the Server Manager to check the status. Details: $DataRoot\logs\install-latest.log" /SD IDOK
   ${ElseIf} $0 != "0"
-    ${If} ${Cmd} `MessageBox MB_YESNO|MB_ICONSTOP /SD IDNO "Server setup failed (result: $0). No business data was deleted, and running this setup again resumes safely.$\r$\n$\r$\nOpen the setup log now?$\r$\n$DataRoot\logs\install-latest.log" IDYES`
+    ${If} ${Cmd} `MessageBox MB_YESNO|MB_ICONSTOP "Server setup failed (result: $0). No business data was deleted, and running this setup again resumes safely.$\r$\n$\r$\nOpen the setup log now?$\r$\n$DataRoot\logs\install-latest.log" /SD IDNO IDYES`
       Exec 'notepad.exe "$DataRoot\logs\install-latest.log"'
     ${EndIf}
     Abort
@@ -367,5 +367,5 @@ Section "Uninstall"
   ; The InstallDir/DataRoot values are kept so that a later reinstall finds the data again.
   DeleteRegValue HKLM "${REGKEY}" "Version"
 
-  MessageBox MB_ICONINFORMATION /SD IDOK "${PRODUCT} was removed.$\r$\n$\r$\nYour business data, database, backups and license were KEPT in:$\r$\n$DataRoot$\r$\n$\r$\nReinstalling uses this data again. Delete that folder manually only if you are sure you no longer need it (make a backup copy first)."
+  MessageBox MB_ICONINFORMATION "${PRODUCT} was removed.$\r$\n$\r$\nYour business data, database, backups and license were KEPT in:$\r$\n$DataRoot$\r$\n$\r$\nReinstalling uses this data again. Delete that folder manually only if you are sure you no longer need it (make a backup copy first)." /SD IDOK
 SectionEnd

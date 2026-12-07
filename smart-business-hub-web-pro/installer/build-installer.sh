@@ -53,7 +53,8 @@ rm -f "$STAGE/manager/"*.pdb
 echo "== 4/5 PostgreSQL $PG_PKG_VERSION (Windows x64 binaries)"
 TGZ="$CACHE/embedded-postgres-windows-x64-$PG_PKG_VERSION.tgz"
 if [[ ! -f "$TGZ" ]]; then
-  ( cd "$CACHE" && npm pack "@embedded-postgres/windows-x64@$PG_PKG_VERSION" --silent >/dev/null && mv embedded-postgres-windows-x64-*.tgz "$TGZ" )
+  ( cd "$CACHE" && npm pack "@embedded-postgres/windows-x64@$PG_PKG_VERSION" --silent >/dev/null )
+  [[ -f "$TGZ" ]] || { echo "ERROR: npm pack did not produce $TGZ" >&2; exit 1; }
 fi
 rm -rf "$CACHE/pg" && mkdir -p "$CACHE/pg" && tar -xzf "$TGZ" -C "$CACHE/pg"
 cp -r "$CACHE/pg/package/native/"{bin,lib,share} "$STAGE/pgsql/"

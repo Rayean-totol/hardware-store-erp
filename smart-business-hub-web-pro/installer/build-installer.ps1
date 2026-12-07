@@ -44,7 +44,9 @@ Remove-Item (Join-Path $Stage 'manager\*.pdb') -ErrorAction SilentlyContinue
 Step "4/5 PostgreSQL $PgPkg"
 $tgz = Join-Path $Cache "embedded-postgres-windows-x64-$PgPkg.tgz"
 if (-not (Test-Path $tgz)) {
-  Push-Location $Cache; try { Run npm @('pack', "@embedded-postgres/windows-x64@$PgPkg", '--silent'); Move-Item (Get-ChildItem 'embedded-postgres-windows-x64-*.tgz' | Select-Object -First 1) $tgz -Force } finally { Pop-Location }
+  Push-Location $Cache; try { Run npm @('pack', "@embedded-postgres/windows-x64@$PgPkg", '--silent') } finally { Pop-Location }
+  if (-not (Test-Path $tgz)) { throw "npm pack did not produce $tgz" }
+
 }
 $pg = Join-Path $Cache 'pg'; if (Test-Path $pg) { Remove-Item $pg -Recurse -Force }; New-Item -ItemType Directory $pg | Out-Null
 Run tar @('-xzf', $tgz, '-C', $pg)

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { photoCells } from './menuReader';
 import { columnOrder, fixArabicText, findPrices, groupFragments, latinDigits, matchPhotos, parseMenuLines, sizeHeader, sizesColumn, splitScripts, type TextLine } from './menuParse';
 
 const L = (text: string, y: number, h = 10, conf = 95, x = 10, w = 200): TextLine => ({ text, box: { x, y, w, h }, conf, page: 1 });
@@ -77,6 +78,17 @@ describe('menu parsing', () => {
       R('JUICES', 60, 10), R('Orange 8', 80, 10), R('Lemon 7', 80, 320),
     ], 300).map((l) => l.text);
     expect(order).toEqual(['SANDWICHES', 'Shawarma 12', 'Burger 18', 'Falafel 6', 'Cheese 9', 'JUICES', 'Orange 8', 'Lemon 7']);
+  });
+  it('finds two photos separated by a narrow gap, and not the text beside them', () => {
+    const W = 120, H = 120, px = new Uint8ClampedArray(W * H * 4).fill(255);
+    const paint = (x0: number, y0: number, x1: number, y1: number, f: (x: number, y: number) => number[]) => {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) px.set([...f(x, y), 255], (y * W + x) * 4);
+    };
+    const photo = (x: number, y: number) => [90 + ((x * 7 + y * 3) % 80), 60 + ((x * 5) % 70), 40 + ((y * 11) % 60)];
+    paint(6, 6, 42, 42, photo); paint(6, 48, 42, 84, photo);                  // two photos, 6 px (one cell) apart
+    paint(48, 12, 100, 16, () => [20, 20, 20]);                               // a line of black text
+    const boxes = photoCells(px, W, H, []);
+    expect(boxes).toEqual([{ x: 6, y: 6, w: 36, h: 36 }, { x: 6, y: 48, w: 36, h: 36 }]);
   });
   it('serialises sizes for the import column', () => {
     expect(sizesColumn([{ name: 'Small', nameAr: 'صغير', price: '8' }, { name: 'Large', nameAr: '', price: '12' }])).toBe('Small/صغير=8|Large=12');
