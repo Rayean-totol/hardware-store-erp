@@ -37,6 +37,8 @@ jobs:
         run: |
           git worktree add ../v102 3bf5722
           mkdir -p ../v102/smart-business-hub-web-pro/installer/keys && cp installer/keys/publickey.pem ../v102/smart-business-hub-web-pro/installer/keys/
+          # 1.0.2's build script fails on an empty package cache (fixed in 1.1.0): reuse the package already downloaded
+          mkdir -p ../v102/smart-business-hub-web-pro/artifacts/cache && cp artifacts/cache/embedded-postgres-windows-x64-*.tgz ../v102/smart-business-hub-web-pro/artifacts/cache/
           (cd ../v102/smart-business-hub-web-pro && bash installer/build-installer.sh)
           mkdir -p ../out/test-old && cp ../v102/smart-business-hub-web-pro/artifacts/SmartBusinessHubWebPro-Setup.exe ../out/test-old/old-setup.exe
       - uses: actions/upload-artifact@v4
