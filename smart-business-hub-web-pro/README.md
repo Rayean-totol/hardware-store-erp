@@ -39,7 +39,7 @@ cd ../backend && dotnet test                 # needs a local PostgreSQL test rol
 ## Open items before commercial release
 
 1. **Smart License Manager Pro:** the exact SLM v1.0.x license format is implemented and tested with files produced by SLM's own code and a test key (LICENSE_GUIDE.md §1). Since 1.1.0 your vendor public key (key ID `D9DE3101BB99BC6A`) is embedded in the installer. Still to do: activate one license signed by your real SLM key on a test PC.
-2. **Windows validation:** the installer, services and Server Manager were built but not run on Windows (TEST_RESULTS.md §5).
+2. **Windows validation:** since 1.1.0, a fresh silent install and an in-place upgrade from 1.0.2 pass on GitHub's Windows runners (TEST_RESULTS.md §4). Still to do: a real customer PC, the interactive setup pages, Server Manager and a physical receipt printer.
 3. **Visual C++ runtime:** add `installer/redist/vc_redist.x64.exe` to bundle it. Otherwise setup asks the user to install it.
 4. **Not implemented:** OCR of purchase invoices (menus are supported since 1.1.0), ZATCA phase-2 e-invoicing (the product is not ZATCA-certified), online license revocation.
 5. Code-sign the installer and executables.

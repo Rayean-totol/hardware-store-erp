@@ -1,5 +1,110 @@
 # Smart Business Hub Web Pro: Test Results
 
+## Version 1.1.0, executed 2026-12-07
+
+Every result below comes from a test run that actually completed. Test data was synthetic: a "Test Cafe" menu, test products and a **test** license signed by a throw-away key. No real business data and no real vendor-signed license were used.
+
+### 1. Backend: `dotnet test` (xUnit, real PostgreSQL 16, Linux): **61 passed, 0 failed, 0 skipped**
+
+There are 6 new tests for 1.1.0.
+
+`CafeteriaAndImageTests`:
+- **Cafeteria sale:** sizes and add-ons are priced on the server (Large + 2 × cheese = 28); invalid option kinds and duplicates are refused; made-to-order items create no stock movement; the order type is validated; editing a product keeps or replaces its options as intended; historical sales are unchanged.
+- **POS mode setting:** saved and validated.
+- **Image matching:** by SKU, by barcode, ambiguous name, mapping sheet, no match.
+- **Image apply:** refused when an image already exists unless replacement is approved; non-image files are refused; works for Master library targets.
+- **Templates:** they contain only headers; old CSV format still imports; `/import/validate` gives new/duplicate/error; sizes import; Master library import works.
+- **`/api/users` regression test:** the Users list loads for users who were never locked. This bug, present since 1.0.0, was found by the e2e run and fixed.
+
+`SlmFixtureTests`:
+- **Embedded vendor key:** `installer/vendor-publickey.pem` is a valid P-256 key with SLM key ID **D9DE3101BB99BC6A**, and a license signed by another key is refused.
+
+All 1.0.x tests still pass, including the SLM license-format tests and `Migrations_are_additive_only`.
+
+### 2. Frontend: `tsc -b` clean; `vitest`: **29 passed, 0 failed**
+
+There are 12 new menu-reading tests:
+- prices and Arabic-Indic digits;
+- splitting bilingual names;
+- size headers;
+- items with categories, sizes, Arabic names and descriptions;
+- photo matching;
+- splitting two menu columns;
+- restoring Arabic stored in visual order;
+- Arabic fragment order;
+- two-column reading order under section headings;
+- photo detection with a narrow gap between photos;
+- serialising sizes.
+
+### 3. End-to-end: Playwright + Chromium against the real server and PostgreSQL (Linux): **31 passed, 0 failed**
+
+`e2e/run-e2e.sh` builds the application, starts it on an empty database, and issues a test license with Smart License Manager Pro's own code (`tools/slm-fixture-generator`). Then it drives the UI.
+
+| Area | Checks (all passed) |
+|---|---|
+| Fresh database | No products before import. |
+| License | SLM license pasted as text → status `valid`. |
+| Smart PDF menu, text PDF | 7 items read. All 5 named items found. Arabic names read correctly. 4 embedded food photos extracted and matched. Mango Juice, which has 3 prices under a 2-size header, is flagged for review. Select all / none works. Import created 6 products with 4 photos (Chicken Shawarma: price 12 + WebP photo). Orange Juice sizes Small/صغير 8 and Large/كبير 12. Re-reading the same PDF: 6 duplicates, none pre-selected. |
+| Scanned menu (PNG) with offline OCR, Arabic + English | 9 items in about 1 s. Chicken Shawarma, Falafel, Burger, Orange, Lemon and Mango found. Arabic names produced (e.g. شاورما دجاج, برجر لحم). 4 photo regions detected and matched. Manual crop assigns a photo. |
+| Scanned PDF (image only) | Goes through OCR: 10 items, 4 photos. |
+| Bulk images | From a ZIP, `Food001.jpg` → SKU FOOD001. A mapping sheet matches `photo-tea.jpg` → Karak tea. 3 images compressed and attached with progress. Products that already have an image are not selected until replacement is approved. |
+| Cafeteria POS | 9 cards, 7 with photos. Tapping photos adds items to the bill. Server total 2 × 12 + 12 (Orange Juice Large) = 36.00. Sale saved with takeaway, size "Large / كبير" and note "less ice". VAT 4.70 (15 % inclusive). |
+| Retail POS | Still available from cafeteria mode. |
+| Security | No CSP violations and no page errors during the run. |
+
+The screenshots in the manuals come from this run (`docs/manuals/screenshots`).
+
+### 4. Windows installer on real Windows: GitHub Actions `windows-latest` (Windows Server), run [47728267225](https://github.com/Rayean-totol/hardware-store-erp/actions/runs/47728267225)
+
+The `build` job built three installers with NSIS on Linux:
+- the **production** installer, with the embedded vendor key (key ID D9DE3101BB99BC6A), SHA-256 `0840d3ed7494ae9732f29ca3fb2e767b9e56e5fc81759f2fec39a7e1b3bc2cf0`;
+- a **test** build of 1.1.0 with the throw-away test key;
+- a **test** build of 1.0.2 from commit `3bf5722`.
+
+The Windows jobs then ran `installer/ci/windows-install-test.ps1`.
+
+**Fresh installation** (production installer, silent `/S`): **12 passed, 0 failed**
+- Setup exited with code 0 after 42 s.
+- `/api/health` returned ok with version 1.1.0.
+- Services `SBHWebPro` and `SBHWebProDB` were running and set to automatic start.
+- The setup wizard was shown, meaning the business database was empty.
+- An Installation ID was generated (e.g. `P9CN-EGPG-…`).
+- The embedded vendor key was present: the status was "not activated", not "public key missing". The trusted key ID was **D9DE3101BB99BC6A**.
+- Transactions were blocked until activation.
+- The desktop shortcuts were created.
+- No demo products were inserted.
+- PostgreSQL listened on 127.0.0.1 only.
+
+**In-place upgrade 1.0.2 → 1.1.0** (test builds, silent): **21 passed, 0 failed**
+- **Before the upgrade, on 1.0.2:** setup, a hardware-store company, the test license activated (`valid`), a product with an Arabic name, opening stock 20, a sale of 2 (INV-000001), and a customer.
+- **After installing 1.1.0 over it:**
+  - setup exited with code 0 and the services were running;
+  - version 1.1.0;
+  - **Installation ID unchanged** (`8Z7A-M9NE-…`);
+  - users kept; the **activation kept** (same license ID, `valid`);
+  - the product and its Arabic name kept; stock 18; stock tracking kept;
+  - the sale kept (INV-000001, 20.00); the customer kept;
+  - settings kept, with POS mode `retail`;
+  - a new sale with a size and dine-in worked (INV-000002, 12.00);
+  - the automatic **pre-upgrade backup** `sbh-backup-…-pre_upgrade.zip` was taken before the schema change.
+
+Two bugs found by these runs were fixed before the passing run:
+- the build script failed on an empty package cache;
+- the NSIS `/SD` flag was in the wrong position.
+
+**Installer delivered:** `SmartBusinessHubWebPro-1.1.0-Setup.exe` was built locally with the same script from the same source, with the vendor key D9DE3101BB99BC6A embedded. NSIS builds are not byte-identical, so its SHA-256 (in the `.sha256` file) differs from the CI build above. The CI build could not be downloaded here, because the artifact storage host is not reachable from this build environment.
+
+### 5. Not tested
+
+- **A license signed with your real SLM private key.** The key is (correctly) not available here. Before giving the installer to customers, activate one real license from Smart License Manager Pro on a test PC; the License page must show "Trusted signing key ID: D9DE3101BB99BC6A".
+- **A real customer PC** (Windows 10/11 desktop with SmartScreen, antivirus, a real receipt printer, phones on Wi-Fi). The Windows tests ran on GitHub's Windows Server runners.
+- **Interactive (non-silent) setup pages and the Server Manager window.** CI uses silent mode.
+- **Kitchen-ticket and receipt printing on a physical printer.** Only the printable layout was rendered in the browser.
+- **OCR on real-world menu photos** (low light, angles, decorative fonts). Only the synthetic test menu was used. Expect corrections on real photos; uncertain items are flagged.
+- **Visual C++ runtime bundling.** `installer/redist/vc_redist.x64.exe` is not included. The Windows runners already have the runtime.
+
+---
+
 ## Version 1.0.2 (SLM license compatibility), executed 2026-12-06 on Linux
 
 Environment:

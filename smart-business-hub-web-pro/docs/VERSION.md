@@ -136,4 +136,4 @@ See TEST_RESULTS.md and LICENSE_GUIDE.md §1. In short:
 - Kitchen tickets print through the browser on the receipt printer; there is no separate kitchen printer routing.
 - No ZATCA phase 2.
 - No online license revocation.
-- Windows install and upgrade are tested only by the CI workflow on GitHub's Windows runners (see TEST_RESULTS.md). That is not a real customer PC.
+- Windows fresh install and the upgrade from 1.0.2 passed on GitHub's Windows Server runners (TEST_RESULTS.md §4). That is not a real customer PC.
