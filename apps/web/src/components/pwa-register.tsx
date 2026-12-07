@@ -14,6 +14,8 @@ export function PwaRegister() {
   const [waiting, setWaiting] = React.useState<ServiceWorkerRegistration | null>(null);
 
   React.useEffect(() => {
+    // The Android app loads its files from the app bundle; the browser service worker is not used there.
+    if ((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) return;
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
     let reloading = false;
     const onControllerChange = () => {

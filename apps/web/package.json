@@ -11,6 +11,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@capacitor/core": "7.6.11",
     "@erp/data": "workspace:*",
     "@erp/domain": "workspace:*",
     "@erp/i18n": "workspace:*",
@@ -28,6 +29,8 @@
     "tesseract.js": "7.0.0"
   },
   "devDependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/cli": "7.6.11",
     "@tailwindcss/postcss": "^4.3.5",
     "@tesseract.js-data/ara": "1.0.0",
     "@tesseract.js-data/ben": "1.0.0",
