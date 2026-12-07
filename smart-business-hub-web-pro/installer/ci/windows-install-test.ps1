@@ -13,9 +13,9 @@ param(
   [string] $Results = "$PWD\results-$Mode.json"
 )
 $ErrorActionPreference = 'Stop'
-$results = [System.Collections.Generic.List[object]]::new()
+$checks = [System.Collections.Generic.List[object]]::new()
 function Check($name, [bool] $ok, $detail = '') {
-  $results.Add([pscustomobject]@{ name = $name; ok = $ok; detail = "$detail" })
+  $checks.Add([pscustomobject]@{ name = $name; ok = $ok; detail = "$detail" })
   Write-Host ($(if ($ok) { 'PASS ' } else { 'FAIL ' }) + $name + $(if ($detail) { " — $detail" } else { '' }))
 }
 $base = 'http://localhost:5080'
@@ -77,7 +77,7 @@ try {
     $p = Api POST '/products' @{ nameEn = 'Upgrade Test Item'; nameAr = 'صنف اختبار'; baseUnitId = $pcs; sellingPrice = 10; purchasePrice = 4; active = $true; barcodes = @('6280000012345') } $s
     Api POST '/stock/adjust' @{ warehouseId = 1; type = 'opening'; lines = @(@{ productId = $p.id; quantity = 20; unitCost = 4 }) } $s | Out-Null
     $sale = Api POST '/sales' @{ lines = @(@{ productId = $p.id; quantity = 2 }); payments = @(@{ method = 'cash'; amount = 20 }) } $s
-    Api POST '/customers' @{ name = 'Upgrade Customer'; phone = '0500000000' } $s | Out-Null
+    Api POST '/customers' @{ name = 'Upgrade Customer'; phone = '0500000000'; creditLimit = 0; isContractor = $false; priceLevel = 'retail'; active = $true } $s | Out-Null
 
     Install $NewSetup 'Upgrade:'
     $after = Invoke-RestMethod "$base/api/setup/status"
@@ -109,7 +109,7 @@ try {
   }
 }
 catch { Check "Unexpected error: $($_.Exception.Message)" $false ($_ | Out-String) }
-$results | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 $Results
-$failed = @($results | Where-Object { -not $_.ok }).Count
-Write-Host "`n$($results.Count - $failed) passed, $failed failed"
+$checks | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 $Results
+$failed = @($checks | Where-Object { -not $_.ok }).Count
+Write-Host "`n$($checks.Count - $failed) passed, $failed failed"
 exit $(if ($failed) { 1 } else { 0 })
