@@ -23,7 +23,7 @@ $h = @{ 'X-SBH-Request' = '1' }
 function Api($method, $url, $body, $session) {
   $p = @{ Method = $method; Uri = "$base/api$url"; Headers = $h; WebSession = $session; ContentType = 'application/json; charset=utf-8' }
   if ($null -ne $body) { $p.Body = [System.Text.Encoding]::UTF8.GetBytes(($body | ConvertTo-Json -Depth 10)) }
-  Invoke-RestMethod @p
+  try { Invoke-RestMethod @p } catch { throw "$method $url failed: $($_.Exception.Message) $($_.ErrorDetails.Message)" }
 }
 function Install($exe, $label) {
   $t = Get-Date
@@ -39,8 +39,8 @@ function Install($exe, $label) {
   }
   Get-Content "$env:ProgramData\SmartBusinessHubWebPro\logs\install-latest.log" -ErrorAction SilentlyContinue | Select-Object -Last 15 | ForEach-Object { Write-Host "  log: $_" }
 }
-function Setup-Company($session) {
-  Api POST '/setup' @{ companyName = 'CI Test Store'; companyNameAr = 'متجر اختبار'; vatNumber = '300000000000003'; businessType = 'cafeteria'; branchName = 'Main'; ownerUsername = 'owner'; ownerFullName = 'Owner'; ownerPassword = 'Owner1234' } $session | Out-Null
+function Setup-Company($session, $type) {
+  Api POST '/setup' @{ companyName = 'CI Test Store'; companyNameAr = 'متجر اختبار'; vatNumber = '300000000000003'; businessType = $type; branchName = 'Main'; ownerUsername = 'owner'; ownerFullName = 'Owner'; ownerPassword = 'Owner1234' } $session | Out-Null
   Api POST '/auth/login' @{ username = 'owner'; password = 'Owner1234' } $session | Out-Null
 }
 
@@ -56,7 +56,7 @@ try {
     $desk = [Environment]::GetFolderPath('CommonDesktopDirectory')
     Check 'Desktop shortcut created' (Test-Path "$desk\Smart Business Hub Web Pro.url") (Get-ChildItem $desk -Filter 'Smart*' | ForEach-Object Name)
     $s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-    Setup-Company $s
+    Setup-Company $s 'cafeteria'
     $lic = Api GET '/license' $null $s
     if ($ExpectKeyId) { Check "Trusted key ID is $ExpectKeyId" ("$($lic.formatNote)" -match $ExpectKeyId) $lic.formatNote }
     $prods = Api GET '/products' $null $s
@@ -67,7 +67,7 @@ try {
   else {
     Install $OldSetup 'Old version:'
     $s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-    Setup-Company $s
+    Setup-Company $s 'hardware'   # 1.0.2 has no cafeteria type; a typical existing customer
     $before = Invoke-RestMethod "$base/api/setup/status"
     Api POST '/license/activate' @{ license = (Get-Content $License -Raw) } $s | Out-Null
     $lic0 = Api GET '/license' $null $s
