@@ -1,0 +1,285 @@
+app_name	ZUNICO AI Invoice to POS Pro	ZUNICO AI من الفاتورة إلى نقطة البيع	ZUNICO AI ইনভয়েস থেকে POS প্রো
+home_scan	Scan Invoice	مسح فاتورة	ইনভয়েস স্ক্যান
+home_upload	Upload Invoice	رفع فاتورة	ইনভয়েস আপলোড
+home_manual	Manual Product Entry	إدخال منتج يدوي	হাতে পণ্য এন্ট্রি
+home_products	Product Library	مكتبة المنتجات	পণ্য তালিকা
+home_invoices	Invoice History	سجل الفواتير	ইনভয়েস ইতিহাস
+home_suppliers	Supplier Records	سجل الموردين	সরবরাহকারী রেকর্ড
+home_excel	Excel Generator	إنشاء ملفات Excel	এক্সেল তৈরি
+home_exports	Export History	سجل التصدير	এক্সপোর্ট ইতিহাস
+home_duplicates	Duplicate Checker	فحص التكرار	ডুপ্লিকেট চেক
+home_settings	Settings	الإعدادات	সেটিংস
+home_stats	%1$d products · %2$d invoices	%1$d منتج · %2$d فاتورة	%1$dটি পণ্য · %2$dটি ইনভয়েস
+home_no_key	AI key not set. Open Settings to add your API key.	لم يتم إعداد مفتاح الذكاء الاصطناعي. افتح الإعدادات لإضافته.	AI কী সেট করা নেই। সেটিংসে গিয়ে API কী দিন।
+save	Save	حفظ	সেভ
+cancel	Cancel	إلغاء	বাতিল
+edit	Edit	تعديل	সম্পাদনা
+back	Back	رجوع	পিছনে
+search	Search	بحث	খুঁজুন
+all	All	الكل	সব
+ok	OK	موافق	ঠিক আছে
+close	Close	إغلاق	বন্ধ
+share	Share	مشاركة	শেয়ার
+open	Open	فتح	খুলুন
+retry	Try again	إعادة المحاولة	আবার চেষ্টা
+add	Add	إضافة	যোগ করুন
+none	None	لا يوجد	নেই
+apply	Apply	تطبيق	প্রয়োগ
+select_all	Select all	تحديد الكل	সব নির্বাচন
+clear_selection	Clear selection	إلغاء التحديد	নির্বাচন মুছুন
+selected_count	%d selected	تم تحديد %d	%dটি নির্বাচিত
+loading	Working…	جارٍ العمل…	কাজ চলছে…
+not_set	Not set	غير محدد	সেট নেই
+saved	Saved	تم الحفظ	সেভ হয়েছে
+status	Status	الحالة	অবস্থা
+status_draft	Draft	مسودة	খসড়া
+status_ready	Ready	جاهز	প্রস্তুত
+status_exported	Exported	تم التصدير	এক্সপোর্ট হয়েছে
+status_imported	Imported — manually confirmed	تم الاستيراد — مؤكد يدويًا	ইমপোর্ট — হাতে নিশ্চিত
+status_failed	Failed	فشل	ব্যর্থ
+status_hold	Hold	معلق	স্থগিত
+capture_title	Invoice pages	صفحات الفاتورة	ইনভয়েসের পাতা
+capture_scan_camera	Scan with camera	مسح بالكاميرا	ক্যামেরায় স্ক্যান
+capture_take_photo	Take photo	التقاط صورة	ছবি তুলুন
+capture_gallery	Choose images	اختيار صور	ছবি বাছাই
+capture_pdf	Choose PDF	اختيار PDF	PDF বাছাই
+capture_pages_count	%d page(s) added	تمت إضافة %d صفحة	%dটি পাতা যোগ হয়েছে
+capture_remove	Remove	إزالة	সরান
+capture_move_up	Move up	تحريك لأعلى	উপরে নিন
+capture_rotate	Rotate	تدوير	ঘোরান
+capture_analyze	Analyze with AI	تحليل بالذكاء الاصطناعي	AI দিয়ে বিশ্লেষণ
+capture_analyzing	AI is reading the invoice… This can take up to two minutes.	يقرأ الذكاء الاصطناعي الفاتورة… قد يستغرق ذلك دقيقتين.	AI ইনভয়েস পড়ছে… দুই মিনিট পর্যন্ত লাগতে পারে।
+capture_no_pages	Add at least one invoice page.	أضف صفحة واحدة على الأقل من الفاتورة.	অন্তত একটি পাতা যোগ করুন।
+capture_scanner_unavailable	Document scanner is not available on this phone. Use Take photo instead.	ماسح المستندات غير متوفر على هذا الهاتف. استخدم التقاط صورة.	এই ফোনে ডকুমেন্ট স্ক্যানার নেই। ছবি তুলুন ব্যবহার করুন।
+capture_hint	Add every page of the invoice in order. The whole page should be visible and sharp.	أضف كل صفحات الفاتورة بالترتيب. يجب أن تكون الصفحة كاملة وواضحة.	ইনভয়েসের সব পাতা ক্রমানুসারে যোগ করুন। পুরো পাতা স্পষ্টভাবে দেখা যেতে হবে।
+capture_failed_saved	AI analysis failed. The pages were saved as a Failed invoice record. %s	فشل التحليل. تم حفظ الصفحات كسجل فاتورة فاشل. %s	বিশ্লেষণ ব্যর্থ। পাতাগুলো ব্যর্থ ইনভয়েস হিসেবে সেভ হয়েছে। %s
+capture_pdf_page	PDF · %d pages	PDF · %d صفحات	PDF · %dটি পাতা
+inv_title	Invoice review	مراجعة الفاتورة	ইনভয়েস যাচাই
+inv_supplier	Supplier	المورد	সরবরাহকারী
+inv_supplier_ar	Supplier (Arabic)	المورد (عربي)	সরবরাহকারী (আরবি)
+inv_vat_no	Supplier VAT number	الرقم الضريبي للمورد	সরবরাহকারীর VAT নম্বর
+inv_number	Invoice number	رقم الفاتورة	ইনভয়েস নম্বর
+inv_date	Invoice date	تاريخ الفاتورة	ইনভয়েসের তারিখ
+inv_subtotal	Subtotal	المجموع قبل الضريبة	সাবটোটাল
+inv_discount	Discount	الخصم	ছাড়
+inv_total_vat	Total VAT	إجمالي الضريبة	মোট VAT
+inv_grand_total	Grand total	الإجمالي	সর্বমোট
+inv_vat_percent	VAT %	نسبة الضريبة %	VAT %
+inv_pages	Pages: %1$d uploaded / %2$s on invoice	الصفحات: %1$d مرفوعة / %2$s في الفاتورة	পাতা: %1$dটি আপলোড / ইনভয়েসে %2$s
+inv_checks	Checks	التحققات	যাচাই
+inv_checks_ok	All rows and totals match.	جميع البنود والإجماليات متطابقة.	সব লাইন ও টোটাল মিলেছে।
+inv_lines	Product rows (%d)	بنود المنتجات (%d)	পণ্যের লাইন (%d)
+inv_line_qty	Invoice qty	كمية الفاتورة	ইনভয়েস পরিমাণ
+inv_line_unit	Unit	الوحدة	একক
+inv_line_price	Unit price	سعر الوحدة	একক দাম
+inv_line_discount	Discount	الخصم	ছাড়
+inv_line_total	Line total	إجمالي البند	লাইন টোটাল
+inv_line_ref	Supplier item code	كود صنف المورد	সরবরাহকারীর আইটেম কোড
+inv_line_barcode	Barcode (EAN/UPC)	الباركود (EAN/UPC)	বারকোড (EAN/UPC)
+inv_line_barcode_raw	Read as: %s	المقروء: %s	পড়া হয়েছে: %s
+inv_line_name_en	English name	الاسم بالإنجليزية	ইংরেজি নাম
+inv_line_name_ar	Arabic name	الاسم بالعربية	আরবি নাম
+inv_line_size	Size	المقاس	সাইজ
+inv_line_brand	Brand	الماركة	ব্র্যান্ড
+inv_line_vat	VAT %	الضريبة %	VAT %
+inv_line_pack	Pieces per box (only if printed)	عدد القطع في العلبة (إن وُجد مطبوعًا)	বক্সে পিস সংখ্যা (ছাপা থাকলে)
+inv_line_page	Page %d	صفحة %d	পাতা %d
+inv_needs_review	Needs review	تحتاج مراجعة	যাচাই দরকার
+inv_line_new	New product	منتج جديد	নতুন পণ্য
+inv_line_link	Link to existing	ربط بمنتج موجود	বিদ্যমান পণ্যে যুক্ত
+inv_line_skip	Skip	تخطي	বাদ দিন
+inv_line_linked	Linked: %s	مرتبط: %s	যুক্ত: %s
+inv_line_skipped	Skipped	تم التخطي	বাদ দেওয়া
+inv_line_matches	Possible existing products	منتجات موجودة محتملة	সম্ভাব্য বিদ্যমান পণ্য
+inv_line_no_match	No existing product found.	لم يتم العثور على منتج موجود.	কোনো বিদ্যমান পণ্য পাওয়া যায়নি।
+inv_line_pos_match	Already in POS list: %s	موجود في قائمة نقطة البيع: %s	POS তালিকায় আছে: %s
+inv_line_reviewed	Mark row as checked	تأشير البند كمُراجَع	লাইন যাচাই করা হয়েছে
+inv_mark_ready	Mark Ready	تعيين جاهز	প্রস্তুত করুন
+inv_mark_hold	Hold	تعليق	স্থগিত
+inv_mark_failed	Mark Failed	تعيين فشل	ব্যর্থ চিহ্নিত
+inv_mark_imported	Confirm imported into POS	تأكيد الاستيراد في نقطة البيع	POS-এ ইমপোর্ট নিশ্চিত
+inv_confirm_imported_msg	Only confirm after you have checked in ZUNICO POS that these products were inserted. Continue?	أكد فقط بعد التحقق في ZUNICO POS من إدخال هذه المنتجات. هل تريد المتابعة؟	ZUNICO POS-এ পণ্যগুলো ঢুকেছে কিনা দেখে তারপর নিশ্চিত করুন। চালিয়ে যাবেন?
+inv_duplicate_warning	Possible duplicate invoice: %s	فاتورة مكررة محتملة: %s	সম্ভাব্য ডুপ্লিকেট ইনভয়েস: %s
+inv_open_excel	Generate POS Excel	إنشاء Excel لنقطة البيع	POS এক্সেল তৈরি
+inv_reanalyze	Re-run AI	إعادة التحليل	আবার AI চালান
+inv_add_line	Add row	إضافة بند	লাইন যোগ
+inv_notes	Notes	ملاحظات	নোট
+inv_ai_notes	AI notes: %s	ملاحظات الذكاء الاصطناعي: %s	AI নোট: %s
+inv_original	Original pages	الصفحات الأصلية	মূল পাতা
+inv_category_for_new	Category for new products	الفئة للمنتجات الجديدة	নতুন পণ্যের ক্যাটাগরি
+inv_create_all_new	Create products for all unmatched rows	إنشاء منتجات لكل البنود غير المطابقة	মিল না পাওয়া সব লাইনের পণ্য তৈরি
+inv_create_all_done	%1$d created, %2$d left for your decision (possible existing product).	تم إنشاء %1$d، و%2$d بانتظار قرارك (منتج موجود محتمل).	%1$dটি তৈরি, %2$dটি আপনার সিদ্ধান্তের জন্য রাখা (সম্ভাব্য বিদ্যমান পণ্য)।
+inv_header	Invoice details	تفاصيل الفاتورة	ইনভয়েসের তথ্য
+inv_ai_model	Read by %s	قرأها %s	%s পড়েছে
+inv_error	Error: %s	خطأ: %s	ত্রুটি: %s
+inv_empty	No invoices yet.	لا توجد فواتير بعد.	এখনো কোনো ইনভয়েস নেই।
+inv_add_pages	Add missing pages and re-run AI	إضافة الصفحات الناقصة وإعادة التحليل	বাকি পাতা যোগ করে আবার AI চালান
+prod_title	Product Library	مكتبة المنتجات	পণ্য তালিকা
+prod_new	New product	منتج جديد	নতুন পণ্য
+prod_edit	Edit product	تعديل المنتج	পণ্য সম্পাদনা
+prod_item_code	Item code	كود الصنف	আইটেম কোড
+prod_name_en	English name	الاسم بالإنجليزية	ইংরেজি নাম
+prod_name_ar	Arabic name	الاسم بالعربية	আরবি নাম
+prod_size	Size	المقاس	সাইজ
+prod_brand	Brand	الماركة	ব্র্যান্ড
+prod_category	Category	الفئة	ক্যাটাগরি
+prod_barcode	Barcode	الباركود	বারকোড
+prod_barcode_source	Barcode source: %s	مصدر الباركود: %s	বারকোডের উৎস: %s
+prod_supplier_ref	Supplier item code	كود صنف المورد	সরবরাহকারীর আইটেম কোড
+prod_unit	Unit	الوحدة	একক
+prod_purchase	Purchase rate (PRATE)	سعر الشراء (PRATE)	ক্রয়মূল্য (PRATE)
+prod_sale	Sale rate (SRATE)	سعر البيع (SRATE)	বিক্রয়মূল্য (SRATE)
+prod_mrp	MRP	MRP	MRP
+prod_markup	Profit %	نسبة الربح %	লাভ %
+prod_vat	VAT %	الضريبة %	VAT %
+prod_cst	CST	CST	CST
+prod_ptax	PTAX	PTAX	PTAX
+prod_manufacturer	Manufacturer	الشركة المصنعة	প্রস্তুতকারক
+prod_initial_qty	Opening stock for POS (QTY)	المخزون الافتتاحي لنقطة البيع (QTY)	POS-এর শুরুর স্টক (QTY)
+prod_initial_qty_hint	Separate from invoice quantity. Keep 0 unless you want to set POS stock.	منفصل عن كمية الفاتورة. اتركه 0 إلا إذا أردت تحديد المخزون.	ইনভয়েসের পরিমাণ থেকে আলাদা। POS স্টক দিতে না চাইলে 0 রাখুন।
+prod_pcs_box	Pieces per box	عدد القطع في العلبة	বক্সে পিস সংখ্যা
+prod_photo	Product photo	صورة المنتج	পণ্যের ছবি
+prod_photo_camera	Take photo	التقاط صورة	ছবি তুলুন
+prod_photo_gallery	Choose photo	اختيار صورة	ছবি বাছাই
+prod_photo_remove	Remove photo	إزالة الصورة	ছবি সরান
+prod_gen_code	Generate item code	إنشاء كود صنف	আইটেম কোড তৈরি
+prod_gen_barcode	Generate barcode	إنشاء باركود	বারকোড তৈরি
+prod_price_incl	With VAT: %s	شامل الضريبة: %s	VAT সহ: %s
+prod_price_excl	Without VAT: %s	بدون ضريبة: %s	VAT ছাড়া: %s
+prod_box_prices	Piece %1$s · Half box %2$s · Box %3$s	قطعة %1$s · نصف علبة %2$s · علبة %3$s	পিস %1$s · হাফ বক্স %2$s · বক্স %3$s
+prod_box_unknown	Box prices need the pieces-per-box count.	أسعار العلبة تحتاج عدد القطع في العلبة.	বক্সের দামের জন্য বক্সে পিস সংখ্যা দরকার।
+prod_apply_markup	Apply profit %	تطبيق نسبة الربح	লাভ % প্রয়োগ
+prod_price_history	Price history	سجل الأسعار	দামের ইতিহাস
+prod_barcode_history	Barcode history	سجل الباركود	বারকোড ইতিহাস
+prod_invoice_history	Invoice history	سجل الفواتير	ইনভয়েস ইতিহাস
+prod_bulk_price	Bulk price edit	تعديل الأسعار بالجملة	একসাথে দাম পরিবর্তন
+prod_bulk_markup	Sale price = purchase + profit %	سعر البيع = الشراء + نسبة الربح	বিক্রয়মূল্য = ক্রয়মূল্য + লাভ %
+prod_bulk_sale	Set sale price	تحديد سعر البيع	বিক্রয়মূল্য দিন
+prod_bulk_category	Set category	تحديد الفئة	ক্যাটাগরি দিন
+prod_bulk_status	Set status	تحديد الحالة	অবস্থা দিন
+prod_round	Round up to	التقريب لأعلى إلى	উপরে রাউন্ড
+prod_gen_missing	Generate missing codes &amp; barcodes	إنشاء الأكواد والباركود الناقصة	বাকি কোড ও বারকোড তৈরি
+prod_gen_missing_done	%1$d item codes and %2$d barcodes generated.	تم إنشاء %1$d كود و%2$d باركود.	%1$dটি আইটেম কোড ও %2$dটি বারকোড তৈরি হয়েছে।
+prod_duplicate_found	Duplicate warning: %s	تحذير تكرار: %s	ডুপ্লিকেট সতর্কতা: %s
+prod_err_barcode_used	Barcode already used by %s	الباركود مستخدم مسبقًا لـ %s	বারকোডটি আগেই ব্যবহার হয়েছে: %s
+prod_err_barcode_history	This barcode was used before (barcode history). Not allowed.	هذا الباركود استُخدم سابقًا (سجل الباركود). غير مسموح.	এই বারকোড আগে ব্যবহার হয়েছে (বারকোড ইতিহাস)। অনুমতি নেই।
+prod_err_code_used	Item code already used by %s	كود الصنف مستخدم مسبقًا لـ %s	আইটেম কোড আগেই ব্যবহার হয়েছে: %s
+prod_err_barcode_invalid	Barcode check digit is not valid	رقم التحقق في الباركود غير صحيح	বারকোডের চেক ডিজিট সঠিক নয়
+prod_err_name	Enter an English or Arabic name	أدخل اسمًا بالإنجليزية أو العربية	ইংরেজি বা আরবি নাম দিন
+prod_sale_vat_incl	Sale price includes VAT	سعر البيع شامل الضريبة	বিক্রয়মূল্যে VAT ধরা আছে
+prod_sale_vat_excl	Sale price without VAT	سعر البيع بدون ضريبة	বিক্রয়মূল্যে VAT নেই
+prod_empty	No products yet.	لا توجد منتجات بعد.	এখনো কোনো পণ্য নেই।
+prod_from_invoice	From invoice %s	من الفاتورة %s	ইনভয়েস %s থেকে
+prod_pos_existing	Exists in POS list	موجود في قائمة نقطة البيع	POS তালিকায় আছে
+sup_title	Supplier Records	سجل الموردين	সরবরাহকারী রেকর্ড
+sup_invoices	%1$d invoices · total SAR %2$s	%1$d فاتورة · الإجمالي %2$s ر.س	%1$dটি ইনভয়েস · মোট SAR %2$s
+sup_empty	No suppliers yet. They are added automatically from invoices.	لا يوجد موردون بعد. تتم إضافتهم تلقائيًا من الفواتير.	এখনো কোনো সরবরাহকারী নেই। ইনভয়েস থেকে নিজে থেকেই যোগ হবে।
+sup_name	Name	الاسم	নাম
+sup_phone	Phone	الهاتف	ফোন
+sup_edit	Edit supplier	تعديل المورد	সরবরাহকারী সম্পাদনা
+sup_show_invoices	Show invoices	عرض الفواتير	ইনভয়েস দেখুন
+xl_title	Excel Generator	إنشاء ملفات Excel	এক্সেল তৈরি
+xl_scope	Products to export	المنتجات المراد تصديرها	যে পণ্য এক্সপোর্ট হবে
+xl_scope_invoice	Products of one invoice	منتجات فاتورة واحدة	একটি ইনভয়েসের পণ্য
+xl_scope_ready	All Ready products	كل المنتجات الجاهزة	সব প্রস্তুত পণ্য
+xl_scope_selected	Selected in Product Library	المحددة في مكتبة المنتجات	পণ্য তালিকায় নির্বাচিত
+xl_scope_unexported	All not yet exported	كل ما لم يُصدّر بعد	এখনো এক্সপোর্ট হয়নি এমন সব
+xl_count	%d products	%d منتج	%dটি পণ্য
+xl_warnings	Warnings	تحذيرات	সতর্কতা
+xl_missing_code	%d without item code (cannot export)	%d بدون كود صنف (لا يمكن التصدير)	%dটির আইটেম কোড নেই (এক্সপোর্ট হবে না)
+xl_missing_sale	%d without sale price (SRATE will be 0)	%d بدون سعر بيع (SRATE سيكون 0)	%dটির বিক্রয়মূল্য নেই (SRATE 0 হবে)
+xl_missing_purchase	%d without purchase price	%d بدون سعر شراء	%dটির ক্রয়মূল্য নেই
+xl_missing_barcode	%d without barcode	%d بدون باركود	%dটির বারকোড নেই
+xl_missing_category	%d without category	%d بدون فئة	%dটির ক্যাটাগরি নেই
+xl_generate	Generate all 5 files	إنشاء الملفات الخمسة	৫টি ফাইল তৈরি
+xl_download	Save %s	حفظ %s	%s সেভ
+xl_share_whatsapp	WhatsApp	واتساب	হোয়াটসঅ্যাপ
+xl_saved	Saved to %s	تم الحفظ في %s	%s-এ সেভ হয়েছে
+xl_prate_note	Experimental: not yet verified in your POS. Test with one product first.	تجريبي: لم يتم التحقق منه في نقطة البيع بعد. جرّبه على منتج واحد أولًا.	পরীক্ষামূলক: আপনার POS-এ এখনো যাচাই হয়নি। আগে একটি পণ্যে পরীক্ষা করুন।
+xl_photo_note	For review only. ZUNICO POS does not import photos.	للمراجعة فقط. ZUNICO POS لا يستورد الصور.	শুধু যাচাইয়ের জন্য। ZUNICO POS ছবি ইমপোর্ট করে না।
+xl_import_steps	In ZUNICO POS: Open Excel → tick Include Batch → Insert Product.	في ZUNICO POS: فتح Excel ← تفعيل Include Batch ← Insert Product.	ZUNICO POS-এ: Open Excel → Include Batch টিক দিন → Insert Product।
+xl_generated	Files are ready. Tap Save or Share for each file. Saving or sharing Product_Import.xlsx marks its products Exported (not Imported).	الملفات جاهزة. اضغط حفظ أو مشاركة لكل ملف. حفظ أو مشاركة Product_Import.xlsx يجعل الحالة "تم التصدير" (وليس "تم الاستيراد").	ফাইল তৈরি হয়েছে। প্রতিটি ফাইলের জন্য সেভ বা শেয়ার চাপুন। Product_Import.xlsx সেভ বা শেয়ার করলে প্রোডাক্ট "Exported" হবে ("Imported" নয়)।
+xl_none	No products in this selection.	لا توجد منتجات في هذا الاختيار.	এই নির্বাচনে কোনো পণ্য নেই।
+xl_select_invoice	Choose invoice	اختر فاتورة	ইনভয়েস বাছাই
+xl_fix_codes	Generate missing item codes	إنشاء أكواد الأصناف الناقصة	বাকি আইটেম কোড তৈরি
+xl_files	Files	الملفات	ফাইল
+xl_dup_barcodes	%d barcodes repeated in this selection (cannot export)	%d باركود مكرر في هذا الاختيار (لا يمكن التصدير)	এই নির্বাচনে %dটি বারকোড একাধিকবার (এক্সপোর্ট হবে না)
+exp_title	Export History	سجل التصدير	এক্সপোর্ট ইতিহাস
+exp_empty	No exports yet.	لا توجد عمليات تصدير بعد.	এখনো কোনো এক্সপোর্ট নেই।
+exp_rows	%d rows	%d صف	%dটি সারি
+dup_title	Duplicate Checker	فحص التكرار	ডুপ্লিকেট চেক
+dup_import_pos	Import POS product list (XLSX/CSV)	استيراد قائمة منتجات نقطة البيع (XLSX/CSV)	POS পণ্য তালিকা ইমপোর্ট (XLSX/CSV)
+dup_pos_count	%d POS products loaded for checking	تم تحميل %d منتج من نقطة البيع للفحص	যাচাইয়ের জন্য %dটি POS পণ্য লোড হয়েছে
+dup_import_result	%1$d POS products imported, %2$d categories added. Columns: %3$s	تم استيراد %1$d منتج و%2$d فئة. الأعمدة: %3$s	%1$dটি POS পণ্য ও %2$dটি ক্যাটাগরি ইমপোর্ট হয়েছে। কলাম: %3$s
+dup_replace_note	Importing replaces the previous POS list. It is used only for checking; nothing is changed in your POS.	الاستيراد يستبدل القائمة السابقة. تُستخدم للفحص فقط ولا يتغير شيء في نقطة البيع.	ইমপোর্ট করলে আগের তালিকা বদলে যাবে। এটি শুধু যাচাইয়ের জন্য; আপনার POS-এ কিছু বদলায় না।
+dup_run	Run check	تشغيل الفحص	যাচাই চালান
+dup_barcode_conflicts	Barcode conflicts	تعارض الباركود	বারকোড দ্বন্দ্ব
+dup_name_matches	Possible same products	منتجات قد تكون نفسها	সম্ভাব্য একই পণ্য
+dup_invoice_dupes	Possible duplicate invoices	فواتير مكررة محتملة	সম্ভাব্য ডুপ্লিকেট ইনভয়েস
+dup_code_conflicts	Item code conflicts with POS	تعارض كود الصنف مع نقطة البيع	POS-এর সাথে আইটেম কোড দ্বন্দ্ব
+dup_none	No duplicates found.	لم يتم العثور على تكرار.	কোনো ডুপ্লিকেট পাওয়া যায়নি।
+dup_bad_file	Could not read this file: %s	تعذرت قراءة الملف: %s	ফাইলটি পড়া যায়নি: %s
+dup_no_columns	No ITEMCODE, ITEMNAME or BARCODE column found in the first row.	لم يتم العثور على أعمدة ITEMCODE أو ITEMNAME أو BARCODE في الصف الأول.	প্রথম সারিতে ITEMCODE, ITEMNAME বা BARCODE কলাম পাওয়া যায়নি।
+set_title	Settings	الإعدادات	সেটিংস
+set_language	Language	اللغة	ভাষা
+set_lang_system	Phone default	لغة الهاتف	ফোনের ভাষা
+set_api_key	Claude API key	مفتاح Claude API	Claude API কী
+set_api_key_hint	Stored encrypted on this phone only. Never inside the app file.	يُخزن مشفرًا على هذا الهاتف فقط، وليس داخل ملف التطبيق.	শুধু এই ফোনে এনক্রিপ্ট করে রাখা হয়। অ্যাপ ফাইলের ভেতরে নয়।
+set_api_key_set	A key is saved (ends with %s)	تم حفظ مفتاح (ينتهي بـ %s)	একটি কী সেভ আছে (শেষে %s)
+set_api_key_clear	Remove key	إزالة المفتاح	কী মুছুন
+set_get_key	Create a key at console.anthropic.com → API Keys.	أنشئ مفتاحًا من console.anthropic.com ← API Keys.	console.anthropic.com → API Keys থেকে কী তৈরি করুন।
+set_model	AI model	نموذج الذكاء الاصطناعي	AI মডেল
+set_test	Test connection	اختبار الاتصال	সংযোগ পরীক্ষা
+set_test_ok	Connected: %s	متصل: %s	সংযুক্ত: %s
+set_privacy	Invoice pages are sent to Anthropic only when you press Analyze with AI.	تُرسل صفحات الفاتورة إلى Anthropic فقط عند الضغط على تحليل.	শুধু বিশ্লেষণ চাপলে ইনভয়েসের পাতা Anthropic-এ পাঠানো হয়।
+set_defaults	Defaults	القيم الافتراضية	ডিফল্ট মান
+set_vat	Default VAT %	الضريبة الافتراضية %	ডিফল্ট VAT %
+set_unit	Default unit	الوحدة الافتراضية	ডিফল্ট একক
+set_manufacturer	Default manufacturer	الشركة المصنعة الافتراضية	ডিফল্ট প্রস্তুতকারক
+set_code_prefix	Item code prefix	بادئة كود الصنف	আইটেম কোডের শুরু
+set_code_digits	Item code digits	عدد أرقام كود الصنف	আইটেম কোডের অঙ্ক সংখ্যা
+set_code_next	Next item code number	رقم كود الصنف التالي	পরের আইটেম কোড নম্বর
+set_barcode_prefix	In-store barcode prefix (20–29)	بادئة باركود المحل (20–29)	দোকানের বারকোড শুরু (20–29)
+set_barcode_next	Next barcode number	رقم الباركود التالي	পরের বারকোড নম্বর
+set_markup	Default profit %	نسبة الربح الافتراضية %	ডিফল্ট লাভ %
+set_round	Price rounding	تقريب السعر	দাম রাউন্ড
+set_mrp	MRP column	عمود MRP	MRP কলাম
+set_mrp_same	Same as SRATE	مثل SRATE	SRATE-এর সমান
+set_mrp_zero	0	0	0
+set_sale_vat	Sale price (SRATE) includes VAT	سعر البيع (SRATE) شامل الضريبة	বিক্রয়মূল্যে (SRATE) VAT ধরা
+set_categories	POS categories	فئات نقطة البيع	POS ক্যাটাগরি
+set_add_category	Add category	إضافة فئة	ক্যাটাগরি যোগ
+set_category_name	Category name (as in POS)	اسم الفئة (كما في نقطة البيع)	ক্যাটাগরির নাম (POS-এর মতো)
+set_counter_error	Number must be higher than the current one	يجب أن يكون الرقم أكبر من الحالي	সংখ্যাটি বর্তমানের চেয়ে বড় হতে হবে
+set_about	Version %s	الإصدار %s	সংস্করণ %s
+err_no_key	Add your Claude API key in Settings first.	أضف مفتاح Claude API في الإعدادات أولًا.	আগে সেটিংসে Claude API কী দিন।
+err_auth	API key rejected. Check it in Settings.	تم رفض المفتاح. تحقق منه في الإعدادات.	API কী গ্রহণ হয়নি। সেটিংসে দেখুন।
+err_rate	AI service is busy. Try again in a minute.	الخدمة مشغولة. حاول بعد دقيقة.	AI সার্ভিস ব্যস্ত। এক মিনিট পর চেষ্টা করুন।
+err_network	No internet connection to the AI service.	لا يوجد اتصال بالإنترنت بخدمة الذكاء الاصطناعي.	AI সার্ভিসের সাথে ইন্টারনেট সংযোগ নেই।
+err_refused	The AI declined to read this document.	رفض الذكاء الاصطناعي قراءة هذا المستند.	AI এই ডকুমেন্ট পড়তে রাজি হয়নি।
+err_truncated	Invoice too long for one request. Upload fewer pages at a time.	الفاتورة طويلة جدًا. ارفع صفحات أقل في كل مرة.	ইনভয়েস খুব বড়। একবারে কম পাতা আপলোড করুন।
+err_bad_reply	The AI reply could not be read. Try again.	تعذرت قراءة رد الذكاء الاصطناعي. حاول مرة أخرى.	AI-এর উত্তর পড়া যায়নি। আবার চেষ্টা করুন।
+err_server	AI service error: %s	خطأ في خدمة الذكاء الاصطناعي: %s	AI সার্ভিসে ত্রুটি: %s
+err_generic	Error: %s	خطأ: %s	ত্রুটি: %s
+err_storage	Could not save the file: %s	تعذر حفظ الملف: %s	ফাইল সেভ করা যায়নি: %s
+err_camera	Camera not available	الكاميرا غير متاحة	ক্যামেরা পাওয়া যায়নি
+issue_MISSING_QTY	Quantity missing	الكمية مفقودة	পরিমাণ নেই
+issue_MISSING_PRICE	Unit price missing	سعر الوحدة مفقود	একক দাম নেই
+issue_MISSING_NAME	Name missing	الاسم مفقود	নাম নেই
+issue_MISSING_LINE_TOTAL	Line total missing	إجمالي البند مفقود	লাইন টোটাল নেই
+issue_LINE_TOTAL_MISMATCH	Line total does not match	إجمالي البند غير مطابق	লাইন টোটাল মেলেনি
+issue_BARCODE_INVALID	Invalid barcode removed	تمت إزالة باركود غير صالح	ভুল বারকোড বাদ দেওয়া হয়েছে
+issue_BARCODE_EQUALS_ITEM_REF	Supplier code is not a barcode	كود المورد ليس باركود	সরবরাহকারীর কোড বারকোড নয়
+issue_AI_UNCERTAIN	AI was unsure	الذكاء الاصطناعي غير متأكد	AI নিশ্চিত নয়
+issue_SUBTOTAL_MISMATCH	Subtotal does not match rows	المجموع لا يطابق البنود	সাবটোটাল লাইনের সাথে মেলেনি
+issue_VAT_MISMATCH	VAT does not match	الضريبة غير مطابقة	VAT মেলেনি
+issue_GRAND_TOTAL_MISMATCH	Grand total does not match	الإجمالي غير مطابق	সর্বমোট মেলেনি
+issue_MISSING_TOTALS	Totals missing	الإجماليات مفقودة	টোটাল নেই
+issue_PAGES_MISSING	Pages missing	صفحات ناقصة	পাতা বাকি
+issue_NO_LINES	No product rows	لا توجد بنود	কোনো পণ্যের লাইন নেই
+issue_MISSING_INVOICE_NUMBER	Invoice number missing	رقم الفاتورة مفقود	ইনভয়েস নম্বর নেই
+issue_MISSING_SUPPLIER	Supplier missing	المورد مفقود	সরবরাহকারী নেই
+issue_MISSING_DATE	Date missing	التاريخ مفقود	তারিখ নেই
+inv_pages_on_invoice	Pages printed on invoice	عدد الصفحات المطبوع في الفاتورة	ইনভয়েসে ছাপা পাতার সংখ্যা
+prod_filter_category	Category	الفئة	ক্যাটাগরি
+xl_save_downloads	Save to Downloads	حفظ في التنزيلات	Downloads-এ সেভ
