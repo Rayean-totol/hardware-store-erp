@@ -135,6 +135,8 @@ data class ProductEntity(
     val status: RecordStatus = RecordStatus.DRAFT,
     /** True when this product already exists in the POS (linked from the POS list): never re-inserted. */
     val existsInPos: Boolean = false,
+    /** User confirmed this is NOT a duplicate of a similar product (v2). */
+    @androidx.room.ColumnInfo(defaultValue = "0") val duplicateOk: Boolean = false,
     val sourceInvoiceId: Long? = null,
     val notes: String? = null,
     val createdAt: Long = System.currentTimeMillis(),

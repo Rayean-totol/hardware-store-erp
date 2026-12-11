@@ -14,6 +14,11 @@ data class ExportOptions(
     val saleIncludesVat: Boolean = false,
     val defaultUnit: String = "PC",
     val defaultManufacturer: String = "<NONE>",
+    /** Empty SRATE (and MRP when it follows SRATE) instead of 0 when no selling price is set. */
+    val blankSaleWhenMissing: Boolean = false,
+    val sheetName: String = "Sheet1",
+    /** Exact 16 header texts from the user's verified POS file; null = built-in headers. */
+    val headers: List<String?>? = null,
 )
 
 /** Builders for the five workbooks. Product_Import follows the exact ZUNICO 16-column layout. */
@@ -31,22 +36,23 @@ object PosWorkbooks {
     fun arabicName(p: ProductEntity) = p.nameAr?.takeIf { it.isNotBlank() }?.let { Matching.displayName(it, p.size) } ?: ""
 
     fun productImport(products: List<ProductEntity>, o: ExportOptions): XlsxSheet {
-        val rows = ArrayList<List<Cell?>>()
-        rows += PRODUCT_IMPORT_HEADERS.map { h -> h?.let { Cell.Text(it) } }
+        val rows = ArrayList<List<Cell?>>(products.size + 1)
+        val headers = o.headers?.takeIf { it.size == 16 } ?: PRODUCT_IMPORT_HEADERS
+        rows += headers.map { h -> h?.takeIf { it.isNotEmpty() }?.let { Cell.Text(it) } }
         for (p in products) {
-            val srate = p.saleRate ?: 0.0
-            val mrp = when (o.mrpMode) {
-                MrpMode.SAME_AS_SRATE -> p.mrp ?: srate
-                MrpMode.ZERO -> p.mrp ?: 0.0
+            val srateCell: Cell? = p.saleRate?.let { Cell.Num(it) } ?: if (o.blankSaleWhenMissing) null else Cell.Num(0.0)
+            val mrpCell: Cell? = p.mrp?.let { Cell.Num(it) } ?: when (o.mrpMode) {
+                MrpMode.SAME_AS_SRATE -> srateCell
+                MrpMode.ZERO -> Cell.Num(0.0)
             }
             rows += listOf(
-                t(p.category), t(p.itemCode), t(itemName(p)), n(mrp), n(srate), n(p.purchaseRate),
+                t(p.category), t(p.itemCode), t(itemName(p)), mrpCell, srateCell, n(p.purchaseRate),
                 n(p.vatPercent), n(p.cst), n(p.ptax), t(p.barcode),
                 t(p.manufacturer.ifBlank { o.defaultManufacturer }), t(arabicName(p)), n(p.initialQty),
                 null, null, t(p.unit.ifBlank { o.defaultUnit }),
             )
         }
-        return XlsxSheet("Sheet1", rows)
+        return XlsxSheet(o.sheetName.ifBlank { "Sheet1" }, rows)
     }
 
     fun purchaseRateUpdate(products: List<ProductEntity>): XlsxSheet =

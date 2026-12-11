@@ -20,6 +20,13 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import com.zunico.invoicepos.excel.TemplateCheck
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -62,6 +69,12 @@ fun SettingsScreen(app: ZunicoApp, onBack: () -> Unit) {
     val ctx = LocalContext.current
 
     LaunchedEffect(Unit) { val (c, b) = app.repo.nextCounters(); nextCode = c.toDouble(); nextBarcode = b.toDouble() }
+    var report by remember { mutableStateOf<TemplateCheck.Report?>(null) }
+    val templatePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            try { report = app.repo.checkTemplate(uri) } catch (e: Exception) { snackbar.showSnackbar(errorMessage(ctx, e)) }
+        }
+    }
 
     AppScaffold(stringResource(R.string.set_title), onBack, snackbar) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -115,6 +128,19 @@ fun SettingsScreen(app: ZunicoApp, onBack: () -> Unit) {
                 NumberField(stringResource(R.string.set_code_next), nextCode, { nextCode = it })
                 Dropdown(stringResource(R.string.set_barcode_prefix), (20..29).map { it.toString() }, s.barcodePrefix, { it }, { s = s.copy(barcodePrefix = it) })
                 NumberField(stringResource(R.string.set_barcode_next), nextBarcode, { nextBarcode = it })
+                HorizontalDivider()
+                Text(stringResource(R.string.set_auto_title), style = MaterialTheme.typography.titleSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.set_auto_prepare), Modifier.weight(1f)); Switch(s.autoPrepare, { s = s.copy(autoPrepare = it) })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.set_auto_barcode), Modifier.weight(1f)); Switch(s.autoBarcode, { s = s.copy(autoBarcode = it) })
+                }
+                Dropdown(stringResource(R.string.set_default_category), listOf("") + cats.map { it.name }, s.defaultCategory, { it.ifEmpty { "—" } }, { s = s.copy(defaultCategory = it) })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.set_blank_sale), Modifier.weight(1f)); Switch(s.blankSaleWhenMissing, { s = s.copy(blankSaleWhenMissing = it) })
+                }
+                Text(stringResource(R.string.set_blank_sale_hint), style = MaterialTheme.typography.bodySmall)
                 BigButton(stringResource(R.string.save), {
                     scope.launch {
                         try {
@@ -134,7 +160,59 @@ fun SettingsScreen(app: ZunicoApp, onBack: () -> Unit) {
                     }
                 }
             }
+            SectionCard(stringResource(R.string.tpl_title)) {
+                Text(
+                    if (saved.templateHeaders != null) stringResource(R.string.tpl_using_file, saved.templateSheet ?: "Sheet1")
+                    else stringResource(R.string.tpl_using_builtin),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(stringResource(R.string.tpl_hint), style = MaterialTheme.typography.bodySmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { templatePicker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) }) {
+                        Text(stringResource(R.string.tpl_check))
+                    }
+                    if (saved.templateHeaders != null) OutlinedButton(onClick = { app.repo.resetTemplate() }) { Text(stringResource(R.string.tpl_reset)) }
+                }
+            }
             Text(stringResource(R.string.set_about, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall)
         }
     }
+    report?.let { r -> TemplateReportDialog(r, onDismiss = { report = null }, onApply = {
+        app.repo.applyTemplate(r); report = null
+        scope.launch { snackbar.showSnackbar(ctx.getString(R.string.tpl_applied)) }
+    }) }
+}
+
+@Composable
+private fun TemplateReportDialog(r: TemplateCheck.Report, onDismiss: () -> Unit, onApply: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.tpl_result_title)) },
+        confirmButton = {
+            if (r.compatible && !r.identical) Button(onClick = onApply) { Text(stringResource(R.string.tpl_apply)) }
+            else TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) }
+        },
+        dismissButton = { if (r.compatible && !r.identical) TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    when { r.identical -> "✔ " + stringResource(R.string.tpl_identical); r.compatible -> stringResource(R.string.tpl_compatible); else -> "⛔ " + stringResource(R.string.tpl_incompatible) },
+                    color = if (r.compatible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold,
+                )
+                Text(stringResource(R.string.tpl_sheet, r.sheetName ?: "?", r.dataRows))
+                r.columns.forEach { c ->
+                    val ok = c.status == TemplateCheck.Status.SAME
+                    Text(
+                        "${c.letter}: ${c.found ?: "—"}" + (if (!ok) "  (${stringResource(R.string.tpl_expected)} ${c.expected ?: "—"} · ${c.status.name.replace('_', ' ').lowercase()})" else ""),
+                        color = when (c.status) {
+                            TemplateCheck.Status.SAME -> MaterialTheme.colorScheme.onSurface
+                            TemplateCheck.Status.DIFFERENT_TEXT -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.error
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+    )
 }

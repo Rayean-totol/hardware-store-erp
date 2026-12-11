@@ -25,6 +25,7 @@ object Routes {
     const val EXPORTS = "exports"
     const val DUPLICATES = "duplicates"
     const val SETTINGS = "settings"
+    const val MISSING = "missing"
 }
 
 @Composable
@@ -34,7 +35,7 @@ fun AppNavigation(app: ZunicoApp) {
     NavHost(nav, startDestination = Routes.HOME) {
         composable(Routes.HOME) { HomeScreen(app) { nav.navigate(it) } }
         composable(Routes.CAPTURE, listOf(navArgument("mode") { type = NavType.StringType }, navArgument("invoiceId") { type = NavType.LongType })) {
-            CaptureScreen(app, it.arguments!!.getString("mode")!!, it.arguments!!.getLong("invoiceId"), back) { id ->
+            CaptureScreen(app, it.arguments!!.getString("mode")!!, it.arguments!!.getLong("invoiceId"), back, { r -> nav.navigate(r) }) { id ->
                 nav.navigate(Routes.invoice(id)) { popUpTo(Routes.HOME) }
             }
         }
@@ -50,10 +51,11 @@ fun AppNavigation(app: ZunicoApp) {
         }
         composable(Routes.SUPPLIERS) { SupplierScreen(app, back) { id -> nav.navigate(Routes.invoices(id)) } }
         composable(Routes.EXCEL, listOf(navArgument("invoiceId") { type = NavType.LongType })) {
-            ExcelScreen(app, it.arguments!!.getLong("invoiceId"), back)
+            ExcelScreen(app, it.arguments!!.getLong("invoiceId"), back) { r -> nav.navigate(r) }
         }
         composable(Routes.EXPORTS) { ExportsScreen(app, back) }
         composable(Routes.DUPLICATES) { DuplicatesScreen(app, back) { id -> nav.navigate(Routes.invoice(id)) } }
         composable(Routes.SETTINGS) { SettingsScreen(app, back) }
+        composable(Routes.MISSING) { MissingInfoScreen(app, back) { r -> nav.navigate(r) } }
     }
 }

@@ -116,6 +116,7 @@ fun InvoiceScreen(app: ZunicoApp, id: Long, onBack: () -> Unit, go: (String) -> 
     var linkLine by remember { mutableStateOf<InvoiceLineEntity?>(null) }
     var viewFile by remember { mutableStateOf<InvoiceFileEntity?>(null) }
     var confirmImported by remember { mutableStateOf(false) }
+    var showAll by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val retryOk = stringResource(R.string.inv_retry_ok)
 
@@ -170,24 +171,41 @@ fun InvoiceScreen(app: ZunicoApp, id: Long, onBack: () -> Unit, go: (String) -> 
                 }
             }
             item {
-                SectionCard {
-                    Dropdown(stringResource(R.string.inv_category_for_new), listOf("") + cats.map { it.name }, category ?: "", { it.ifEmpty { "—" } }, { category = it.ifEmpty { null } })
-                    BigButton(stringResource(R.string.inv_create_all_new), {
-                        vm.run {
-                            val (c, w) = vm.repo.createAllUnmatched(id, category)
-                            vm.message.value = ctx.getString(R.string.inv_create_all_done, c, w)
-                        }
-                    }, enabled = !busy && lines.any { it.productId == null && it.decision != LineDecision.SKIPPED })
+                val pending = lines.count { it.productId == null && it.decision == LineDecision.PENDING }
+                SectionCard(stringResource(R.string.inv_rows_summary_title)) {
+                    Text(stringResource(R.string.inv_rows_summary, lines.size,
+                        lines.count { it.decision == LineDecision.NEW_PRODUCT }, lines.count { it.decision == LineDecision.LINKED },
+                        pending, lines.count { it.decision == LineDecision.SKIPPED }))
+                    if (pending > 0) {
+                        Dropdown(stringResource(R.string.inv_category_for_new), listOf("") + cats.map { it.name }, category ?: "", { it.ifEmpty { "—" } }, { category = it.ifEmpty { null } })
+                        BigButton(stringResource(R.string.prep_invoice), {
+                            vm.run {
+                                val p = vm.repo.autoPrepare(id)
+                                vm.message.value = ctx.getString(R.string.prep_done, p.created, p.linked, p.attention)
+                            }
+                        }, enabled = !busy)
+                        if (i.issuesText?.contains("DUPLICATE") == true) OutlinedButton(onClick = {
+                            vm.run {
+                                val p = vm.repo.autoPrepare(id, allowDuplicateInvoice = true)
+                                vm.message.value = ctx.getString(R.string.prep_done, p.created, p.linked, p.attention)
+                            }
+                        }, enabled = !busy) { Text(stringResource(R.string.missing_not_duplicate_invoice)) }
+                    } else if (lines.isNotEmpty()) Text("✔ " + stringResource(R.string.inv_rows_all_done), color = MaterialTheme.colorScheme.primary)
                 }
             }
-            item { Text(stringResource(R.string.inv_lines, lines.size), style = MaterialTheme.typography.titleMedium) }
-            items(lines, key = { it.id }) { l ->
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(if (showAll) R.string.inv_lines_all else R.string.inv_lines_attention), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { showAll = !showAll }) { Text(stringResource(if (showAll) R.string.inv_show_attention else R.string.inv_show_all)) }
+                }
+            }
+            val shown = if (showAll) lines else lines.filter { it.productId == null && it.decision == LineDecision.PENDING }
+            items(shown, key = { it.id }) { l ->
                 LineCard(app, l,
                     onEdit = { editLine = l },
                     onNew = { vm.run { vm.repo.createProductFromLine(l.id, category) } },
                     onLink = { linkLine = l },
                     onSkip = { vm.run { vm.repo.skipLine(l.id) } },
-                    onReviewed = { checked -> vm.run { vm.repo.updateLine(l.copy(reviewed = checked)) } },
                     onOpenProduct = { go(Routes.product(it)) },
                 )
             }
@@ -195,19 +213,19 @@ fun InvoiceScreen(app: ZunicoApp, id: Long, onBack: () -> Unit, go: (String) -> 
             item {
                 SectionCard(stringResource(R.string.status)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { vm.run { vm.repo.setInvoiceStatus(id, RecordStatus.READY) } }) { Text(stringResource(R.string.inv_mark_ready)) }
-                        OutlinedButton(onClick = { vm.run { vm.repo.setInvoiceStatus(id, RecordStatus.HOLD) } }) { Text(stringResource(R.string.inv_mark_hold)) }
-                        OutlinedButton(onClick = { vm.run { vm.repo.setInvoiceStatus(id, RecordStatus.FAILED) } }) { Text(stringResource(R.string.inv_mark_failed)) }
+                        OutlinedButton(onClick = { vm.run { vm.repo.setInvoiceStatus(id, if (i.status == RecordStatus.HOLD) RecordStatus.DRAFT else RecordStatus.HOLD) } }) {
+                            Text(stringResource(if (i.status == RecordStatus.HOLD) R.string.inv_unhold else R.string.inv_mark_hold))
+                        }
                         OutlinedButton(onClick = { confirmImported = true }, enabled = i.status == RecordStatus.EXPORTED) { Text(stringResource(R.string.inv_mark_imported)) }
                     }
-                    BigButton(stringResource(R.string.inv_open_excel), { go(Routes.excel(id)) })
+                    BigButton(stringResource(R.string.xl_generate_pos), { go(Routes.excel(id)) })
                 }
             }
         }
     }
 
     if (editHeader) inv?.let { HeaderDialog(it, onDismiss = { editHeader = false }) { e -> editHeader = false; vm.run { vm.repo.updateInvoiceHeader(e) } } }
-    editLine?.let { l -> LineDialog(l, onDismiss = { editLine = null }) { e -> editLine = null; vm.run { vm.repo.updateLine(e) } } }
+    editLine?.let { l -> LineDialog(l, onDismiss = { editLine = null }) { e -> editLine = null; vm.run { vm.repo.fixLine(e) } } }
     linkLine?.let { l -> LinkDialog(app, l, category, onDismiss = { linkLine = null }) { action -> linkLine = null; vm.run { action() } } }
     viewFile?.let { f ->
         AlertDialog(onDismissRequest = { viewFile = null }, confirmButton = { TextButton(onClick = { viewFile = null }) { Text(stringResource(R.string.close)) } },
@@ -234,18 +252,19 @@ fun PageThumb(f: InvoiceFileEntity, modifier: Modifier, full: Boolean = false) {
 @Composable
 private fun LineCard(
     app: ZunicoApp, l: InvoiceLineEntity, onEdit: () -> Unit, onNew: () -> Unit, onLink: () -> Unit, onSkip: () -> Unit,
-    onReviewed: (Boolean) -> Unit, onOpenProduct: (Long) -> Unit,
+    onOpenProduct: (Long) -> Unit,
 ) {
     val product by produceState<ProductEntity?>(null, l.productId) { value = l.productId?.let { app.repo.db.products().get(it) } }
+    val needs = l.productId == null && l.decision == LineDecision.PENDING && app.repo.lineProblems(l).isNotEmpty()
     Card(
         Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = if (l.needsReview) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        colors = CardDefaults.cardColors(containerColor = if (needs) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("#${l.lineNo}", fontWeight = FontWeight.Bold)
                 l.sourcePage?.let { Text("  " + stringResource(R.string.inv_line_page, it), style = MaterialTheme.typography.bodySmall) }
-                if (l.needsReview) Text("  " + stringResource(R.string.inv_needs_review), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (needs) Text("  " + stringResource(R.string.inv_needs_review), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             l.nameEn?.let { Text(it, fontWeight = FontWeight.SemiBold) }
             l.nameAr?.let { Text(it, fontWeight = FontWeight.SemiBold) }
@@ -266,12 +285,8 @@ private fun LineCard(
                 }
                 l.decision == LineDecision.SKIPPED -> Text(stringResource(R.string.inv_line_skipped))
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = l.reviewed, onCheckedChange = onReviewed)
-                Text(stringResource(R.string.inv_line_reviewed), style = MaterialTheme.typography.bodyMedium)
-            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = onEdit) { Text(stringResource(R.string.edit)) }
+                OutlinedButton(onClick = onEdit) { Text(stringResource(if (l.productId == null && l.decision == LineDecision.PENDING) R.string.missing_fix else R.string.edit)) }
                 if (l.productId == null) {
                     Button(onClick = onNew) { Text(stringResource(R.string.inv_line_new)) }
                     OutlinedButton(onClick = onLink) { Text(stringResource(R.string.inv_line_link)) }
@@ -309,7 +324,7 @@ private fun HeaderDialog(i: InvoiceEntity, onDismiss: () -> Unit, onSave: (Invoi
 }
 
 @Composable
-private fun LineDialog(l: InvoiceLineEntity, onDismiss: () -> Unit, onSave: (InvoiceLineEntity) -> Unit) {
+internal fun LineDialog(l: InvoiceLineEntity, onDismiss: () -> Unit, onSave: (InvoiceLineEntity) -> Unit) {
     var e by remember { mutableStateOf(l) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -336,7 +351,7 @@ private fun LineDialog(l: InvoiceLineEntity, onDismiss: () -> Unit, onSave: (Inv
 }
 
 @Composable
-private fun LinkDialog(app: ZunicoApp, l: InvoiceLineEntity, category: String?, onDismiss: () -> Unit, onAction: (suspend () -> Unit) -> Unit) {
+internal fun LinkDialog(app: ZunicoApp, l: InvoiceLineEntity, category: String?, onDismiss: () -> Unit, onAction: (suspend () -> Unit) -> Unit) {
     val repo = app.repo
     val matches by produceState<List<MatchResult>?>(null, l.id) { value = repo.matchesForLine(l) }
     var q by remember { mutableStateOf("") }

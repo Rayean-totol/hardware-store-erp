@@ -103,7 +103,9 @@ class RepositoryTest {
         assertEquals(listOf(6.0, 6.0, 6.0, 5.0, 12.0, 12.0, 6.0, 6.0, 6.0), db.invoices().linesNow(id).map { it.quantity })
         // Different sizes stay separate products.
         assertEquals(2, products.count { it.nameEn == "BALL VALVE" })
-        assertTrue(products.all { it.unit == "PC" && it.saleRate == null && it.itemCode == null && it.barcode == null })
+        // v1.2: every new product gets a unique item code from the settings counter; barcode is never invented.
+        assertTrue(products.all { it.unit == "PC" && it.saleRate == null && it.itemCode != null && it.barcode == null })
+        assertEquals(9, products.map { it.itemCode }.toSet().size)
     }
 
     @Test fun secondImportOfSameInvoice_isFlaggedAndNotAutoMerged() = runBlocking {
@@ -174,7 +176,7 @@ class RepositoryTest {
         repo.createAllUnmatched(id, "PLUMBING")
         val ids = repo.productsForInvoice(id).map { it.id }
         val (codes, bcs) = repo.generateMissing(ids)
-        assertEquals(9, codes); assertEquals(9, bcs)
+        assertEquals(0, codes); assertEquals(9, bcs) // codes were already given at creation
         assertEquals(9, repo.bulkEdit(ids, Repository.BulkEdit(markup = 30.0, roundStep = 0.25)))
         val products = repo.productsForInvoice(id)
         assertEquals(15.75, products.first { it.purchaseRate == 12.0 }.saleRate!!, 0.0) // 12 × 1.30 = 15.60 → 15.75

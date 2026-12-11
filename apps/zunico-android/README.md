@@ -4,7 +4,7 @@ Native Android app (Kotlin, Jetpack Compose, Material 3, Room, MVVM) that turns 
 invoice photos/PDFs into the exact ZUNICO POS product import workbook.
 
 Workflow: Invoice photo / PDF → Claude vision analysis → automatic data entry → review →
-generate POS Excel → save to Downloads / share on WhatsApp.
+Generate POS Excel (one `Product_Import.xlsx`) → download / share → confirm imported.
 
 Bengali installation and usage guide: [INSTALL_BN.md](INSTALL_BN.md)
 
@@ -62,6 +62,51 @@ Bengali installation and usage guide: [INSTALL_BN.md](INSTALL_BN.md)
 - **Retry AI Analysis** on failed invoices and in the scan failure dialog: reuses the saved
   pages and the same invoice record (no re-upload, no duplicate record); AI runs are serialized.
 
+## Version 1.2 (fast bulk invoice → one POS Excel)
+
+- **Bulk upload**: many photos and PDFs at once (Upload / Scan). Each PDF starts a new
+  invoice; on photos the user ticks "new invoice starts here". Invoices are read one after the
+  other in the background (`data/BulkProcessor.kt`); the progress card stays on Home.
+- **Automatic preparation** (`Repository.autoPrepare`): after reading, a row with no existing
+  match becomes a new product (item code from the settings counter), a row with exactly one
+  match is linked (the existing product is not changed), and rows with problems (missing
+  name/qty/price, wrong row total, invalid barcode, AI unsure about a key value) or several
+  possible matches wait. Rows of a probable duplicate invoice are not used until the user says
+  "not a duplicate". No per-row clicks.
+- **Required for export** (`data/Readiness.kt`): ITEMCODE, ITEMNAME, PRATE. Conflicts that keep
+  a product out of the file: item code or barcode already in the POS list, same barcode twice,
+  same name + size as a POS product, same name + size + brand as an older product (can be
+  cleared with "Not a duplicate"). Selling price, category and barcode are optional and never
+  block. Barcodes are never invented: only the printed one, or — if *Settings → Automatic →
+  in-store barcode* is on — a generated 20–29 EAN-13 that is never reused.
+- **Missing Information** screen: problem invoices (retry AI / not a duplicate), rows to fix
+  (fix → becomes a product automatically), products not ready, and bulk edit (selling price by
+  markup or fixed value, category, unit, VAT, generate codes/barcodes, hold).
+- **Excel**: one button, *Generate POS Excel*, writes only `Product_Import.xlsx` with every
+  ready, not-yet-exported product from all invoices (tested up to 10,000 rows). Download Excel
+  / Share Excel (one Android share sheet). SRATE is 0 when no selling price is set (as in V1.0),
+  or empty if *Settings → Leave SRATE empty* is on. QTY is always 0 (no opening stock).
+  Purchase/sale rate updates, invoice records and photo review moved to *Advanced tools*.
+- **Confirm Imported**: sharing/downloading marks products *Exported* only. One bulk button
+  (Excel screen, Exports history, Product Library) marks them *Imported — confirmed* after you
+  checked them in the POS. Exported products are not offered again unless "include exported" is
+  ticked.
+- **Product Library**: compact Excel-style table (code, name, size, category, PRATE, SRATE,
+  VAT, barcode, unit, status), search, status and category filters, select all, tap a cell to
+  edit, bulk edit, export all eligible in one file.
+- **POS template check** (*Settings → POS Excel format*): pick an XLSX that imported
+  successfully into ZUNICO POS. The app compares sheet name and all 16 headers with its format;
+  if only the header text or sheet name differ, the exact headers of that file can be adopted.
+- Database v2: `MIGRATION_1_2` only adds `products.duplicateOk` (default 0). All data kept.
+
+### Not verified in the real ZUNICO POS (test with 1–2 products first)
+
+- The original/previously successful ZUNICO Excel files were not available while building
+  V1.2; the format follows the specification given (Sheet1, 16 columns, `MANFACTURE`). Use the
+  template check above with a real file.
+- Whether the POS accepts an empty SRATE, an empty CATEGORY or an empty BARCODE.
+- QTY = 0 behaviour, purchase-rate update file, any photo import (the POS does not import photos).
+
 ## API key
 
 No key is in the source or APK. Enter a Claude API key in **Settings → AI**. It is
@@ -97,7 +142,7 @@ ANTHROPIC_API_KEY=... INVOICE_PAGES=/path/p1.jpg,/path/p2.jpg ./gradlew :app:tes
 
 ## Database
 
-Room, version 1, schema exported to `app/schemas/`. No destructive migration fallback:
+Room, version 2 (v1→v2 adds `products.duplicateOk`), schema exported to `app/schemas/`. No destructive migration fallback:
 future schema changes must add explicit `Migration`s in `data/AppDatabase.kt`.
 
 ## Strings

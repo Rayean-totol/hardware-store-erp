@@ -192,7 +192,7 @@ xl_missing_purchase	%d without purchase price	%d بدون سعر شراء	%dট�
 xl_missing_barcode	%d without barcode	%d بدون باركود	%dটির বারকোড নেই
 xl_missing_category	%d without category	%d بدون فئة	%dটির ক্যাটাগরি নেই
 xl_generate	Generate all 5 files	إنشاء الملفات الخمسة	৫টি ফাইল তৈরি
-xl_download	Save %s	حفظ %s	%s সেভ
+xl_download	Download Excel	تنزيل Excel	এক্সেল ডাউনলোড
 xl_share_whatsapp	WhatsApp	واتساب	হোয়াটসঅ্যাপ
 xl_saved	Saved to %s	تم الحفظ في %s	%s-এ সেভ হয়েছে
 xl_prate_note	Experimental: not yet verified in your POS. Test with one product first.	تجريبي: لم يتم التحقق منه في نقطة البيع بعد. جرّبه على منتج واحد أولًا.	পরীক্ষামূলক: আপনার POS-এ এখনো যাচাই হয়নি। আগে একটি পণ্যে পরীক্ষা করুন।
@@ -288,3 +288,115 @@ inv_retry_ai	Retry AI Analysis	إعادة تحليل الذكاء الاصطنا
 inv_retry_hint	The saved invoice pages will be sent again. No need to upload them again.	سيتم إرسال صفحات الفاتورة المحفوظة مرة أخرى. لا حاجة لرفعها من جديد.	সেভ করা ইনভয়েসের পাতাগুলো আবার পাঠানো হবে। আবার আপলোড করতে হবে না।
 inv_retry_running	AI is reading the saved pages…	الذكاء الاصطناعي يقرأ الصفحات المحفوظة…	AI সেভ করা পাতাগুলো পড়ছে…
 inv_retry_ok	AI analysis finished. Please review the rows.	اكتمل التحليل. يرجى مراجعة الأسطر.	বিশ্লেষণ শেষ। সারিগুলো যাচাই করুন।
+bulk_edit	Bulk edit	تعديل جماعي	একসাথে পরিবর্তন
+bulk_sale_price	Selling price	سعر البيع	বিক্রয়মূল্য
+bulk_no_change	No change	بدون تغيير	পরিবর্তন নেই
+bulk_category_new	Or type a category	أو اكتب تصنيفًا	অথবা ক্যাটাগরি লিখুন
+bulk_unit	Unit (PC, BOX, M …)	الوحدة (PC, BOX, M …)	ইউনিট (PC, BOX, M …)
+bulk_vat	VAT percent	نسبة الضريبة	ভ্যাট শতাংশ
+bulk_blank_no_change	Leave empty for no change	اتركه فارغًا لعدم التغيير	খালি রাখলে পরিবর্তন হবে না
+bulk_gen_codes	Generate missing item codes	إنشاء أكواد الأصناف الناقصة	বাকি আইটেম কোড তৈরি
+bulk_gen_barcodes	Generate missing barcodes (in-store)	إنشاء الباركود الناقص (داخلي)	বাকি বারকোড তৈরি (দোকানের নিজস্ব)
+bulk_hold	Put on Hold (do not export)	إيقاف مؤقت (لا تصدير)	হোল্ডে রাখুন (এক্সপোর্ট হবে না)
+capture_bulk_hint	Add photos and PDF files of one or many invoices. Each PDF starts a new invoice; tick “New invoice” on a photo where the next invoice begins. All rows are read and prepared automatically.	أضف صور وملفات PDF لفاتورة أو عدة فواتير. كل ملف PDF يبدأ فاتورة جديدة؛ ضع علامة “فاتورة جديدة” على الصورة التي تبدأ بها الفاتورة التالية. تُقرأ جميع الأسطر وتُجهز تلقائيًا.	এক বা একাধিক ইনভয়েসের ছবি ও PDF যোগ করুন। প্রতিটি PDF নতুন ইনভয়েস; যে ছবি থেকে পরের ইনভয়েস শুরু, সেখানে “নতুন ইনভয়েস” টিক দিন। সব সারি স্বয়ংক্রিয়ভাবে পড়া ও প্রস্তুত হবে।
+capture_files	PDF / files	PDF / ملفات	PDF / ফাইল
+capture_summary	%1$d pages · %2$d invoices	%1$d صفحة · %2$d فاتورة	%1$d পাতা · %2$d ইনভয়েস
+capture_each_separate	Each file = 1 invoice	كل ملف = فاتورة	প্রতিটি ফাইল = ১ ইনভয়েস
+capture_all_one	All = 1 invoice	الكل = فاتورة واحدة	সব = ১ ইনভয়েস
+capture_invoice_n	New invoice %d starts here	الفاتورة %d تبدأ هنا	ইনভয়েস %d এখান থেকে শুরু
+capture_same_invoice	Next page of invoice %d	الصفحة التالية من الفاتورة %d	ইনভয়েস %d-এর পরের পাতা
+capture_read_n	Read %d invoice(s) with AI	قراءة %d فاتورة بالذكاء الاصطناعي	%dটি ইনভয়েস AI দিয়ে পড়ুন
+bulk_running_title	Reading invoices…	جارٍ قراءة الفواتير…	ইনভয়েস পড়া হচ্ছে…
+bulk_done_title	Reading finished	اكتملت القراءة	পড়া শেষ
+bulk_progress	%1$d of %2$d invoices done	تم %1$d من %2$d فاتورة	%2$dটির মধ্যে %1$dটি ইনভয়েস শেষ
+bulk_background_hint	You can leave this screen; reading continues.	يمكنك مغادرة هذه الشاشة؛ تستمر القراءة.	এই স্ক্রিন ছেড়ে যেতে পারেন; পড়া চলতে থাকবে।
+bulk_counts	Read: %1$d · Failed: %2$d · New products: %3$d · Linked to existing: %4$d · Need attention: %5$d	مقروءة: %1$d · فاشلة: %2$d · أصناف جديدة: %3$d · مرتبطة بموجود: %4$d · تحتاج مراجعة: %5$d	পড়া: %1$d · ব্যর্থ: %2$d · নতুন প্রোডাক্ট: %3$d · আগেরটির সাথে যুক্ত: %4$d · দেখা দরকার: %5$d
+bulk_duplicates	%d invoice(s) look like duplicates; their rows were not added. Check Missing Information.	%d فاتورة تبدو مكررة؛ لم تُضف أسطرها. راجع المعلومات الناقصة.	%dটি ইনভয়েস ডুপ্লিকেট মনে হচ্ছে; সারি যোগ হয়নি। Missing Information দেখুন।
+conflict_code_in_pos	Item code already exists in the POS list	كود الصنف موجود في قائمة نقطة البيع	আইটেম কোড POS তালিকায় আগেই আছে
+conflict_barcode_in_pos	Barcode already exists in the POS list	الباركود موجود في قائمة نقطة البيع	বারকোড POS তালিকায় আগেই আছে
+conflict_barcode_repeated	Same barcode on another product in this export	نفس الباركود لصنف آخر في هذا التصدير	এই এক্সপোর্টে অন্য প্রোডাক্টে একই বারকোড
+conflict_same_pos	Same name and size as a product in the POS list	نفس الاسم والمقاس لصنف في قائمة نقطة البيع	POS তালিকার একটি প্রোডাক্টের সাথে নাম ও সাইজ এক
+conflict_same_library	Same name, size and brand as an older product	نفس الاسم والمقاس والماركة لصنف أقدم	পুরনো একটি প্রোডাক্টের সাথে নাম, সাইজ ও ব্র্যান্ড এক
+exp_hint	After you import Product_Import.xlsx in ZUNICO POS and check it, press Confirm Imported. Products stay “Exported” until then.	بعد استيراد Product_Import.xlsx في ZUNICO POS والتحقق منه، اضغط تأكيد الاستيراد. تبقى الأصناف “مُصدّرة” حتى ذلك.	ZUNICO POS-এ Product_Import.xlsx ইমপোর্ট করে যাচাই করার পর Confirm Imported চাপুন। ততক্ষণ প্রোডাক্ট “Exported” থাকবে।
+exp_waiting	%1$d waiting for confirmation · %2$d confirmed	%1$d بانتظار التأكيد · %2$d مؤكدة	%1$dটি নিশ্চিতের অপেক্ষায় · %2$dটি নিশ্চিত
+exp_all_confirmed	All %d products confirmed as imported	تم تأكيد استيراد جميع الأصناف (%d)	সব %dটি প্রোডাক্ট ইমপোর্ট নিশ্চিত
+home_attention	%d item(s) need attention — open Missing Information	%d عنصر يحتاج مراجعة — افتح المعلومات الناقصة	%dটি বিষয় দেখা দরকার — Missing Information খুলুন
+inv_rows_summary_title	Rows	الأسطر	সারি
+inv_rows_summary	%1$d rows · %2$d new products · %3$d linked · %4$d need attention · %5$d skipped	%1$d سطر · %2$d صنف جديد · %3$d مرتبط · %4$d يحتاج مراجعة · %5$d متجاوز	%1$dটি সারি · %2$dটি নতুন · %3$dটি যুক্ত · %4$dটি দেখা দরকার · %5$dটি বাদ
+inv_rows_all_done	All rows are prepared.	تم تجهيز جميع الأسطر.	সব সারি প্রস্তুত।
+inv_lines_attention	Rows that need attention	أسطر تحتاج مراجعة	যে সারি দেখা দরকার
+inv_lines_all	All rows	كل الأسطر	সব সারি
+inv_show_all	Show all rows	عرض كل الأسطر	সব সারি দেখান
+inv_show_attention	Only problems	المشاكل فقط	শুধু সমস্যা
+inv_unhold	Release hold	إلغاء الإيقاف	হোল্ড তুলে নিন
+lib_confirm_imported	Confirm imported	تأكيد الاستيراد	ইমপোর্ট নিশ্চিত
+lib_count	%d products	%d صنف	%dটি প্রোডাক্ট
+lib_export_all	Export all eligible	تصدير كل المؤهل	সব যোগ্য এক্সপোর্ট
+lib_hold	Hold / failed	موقوف / فاشل	হোল্ড / ব্যর্থ
+lib_pending	Pending	قيد الانتظار	অপেক্ষমাণ
+missing_title	Missing Information	المعلومات الناقصة	Missing Information (বাকি তথ্য)
+missing_summary	%1$d invoices · %2$d rows · %3$d products need attention	%1$d فاتورة · %2$d سطر · %3$d صنف تحتاج مراجعة	%1$dটি ইনভয়েস · %2$dটি সারি · %3$dটি প্রোডাক্ট দেখা দরকার
+missing_ready_now	%d products are ready for the POS Excel file	%d صنف جاهز لملف Excel نقطة البيع	%dটি প্রোডাক্ট POS এক্সেলের জন্য প্রস্তুত
+missing_none	Nothing is missing.	لا يوجد نقص.	কিছু বাকি নেই।
+missing_invoices	Invoices	الفواتير	ইনভয়েস
+missing_not_duplicate_invoice	Not a duplicate — add its rows	ليست مكررة — أضف أسطرها	ডুপ্লিকেট নয় — সারি যোগ করুন
+missing_rows	Invoice rows to check (%d)	أسطر فواتير للمراجعة (%d)	যাচাই করার সারি (%d)
+missing_rows_hint	Fix: correct the values from the invoice photo. A valid row then becomes a product automatically.	تصحيح: صحح القيم من صورة الفاتورة. يصبح السطر الصحيح صنفًا تلقائيًا.	ঠিক করুন: ইনভয়েসের ছবি দেখে মান ঠিক করুন। সঠিক সারি স্বয়ংক্রিয়ভাবে প্রোডাক্ট হবে।
+missing_row_ref	Invoice #%1$d · row %2$d	فاتورة #%1$d · سطر %2$d	ইনভয়েস #%1$d · সারি %2$d
+missing_several_matches	%d possible existing products — choose with Link, or create a new product	%d أصناف محتملة موجودة — اختر بالربط أو أنشئ صنفًا جديدًا	%dটি সম্ভাব্য পুরনো প্রোডাক্ট — Link দিয়ে বেছে নিন বা নতুন বানান
+missing_waiting	Waiting — press “Prepare pending rows”	بانتظار — اضغط “تجهيز الأسطر المعلقة”	অপেক্ষায় — “Prepare pending rows” চাপুন
+missing_fix	Fix	تصحيح	ঠিক করুন
+missing_products	Products not ready (%d)	أصناف غير جاهزة (%d)	প্রস্তুত নয় এমন প্রোডাক্ট (%d)
+missing_fields	Missing: %s	ناقص: %s	বাকি: %s
+missing_not_duplicate	Not a duplicate	ليس مكررًا	ডুপ্লিকেট নয়
+missing_optional	Optional information (does not block export)	معلومات اختيارية (لا تمنع التصدير)	ঐচ্ছিক তথ্য (এক্সপোর্ট আটকায় না)
+missing_no_sale	%d ready products have no selling price	%d صنف جاهز بدون سعر بيع	%dটি প্রস্তুত প্রোডাক্টে বিক্রয়মূল্য নেই
+missing_no_category	%d ready products have no category	%d صنف جاهز بدون تصنيف	%dটি প্রস্তুত প্রোডাক্টে ক্যাটাগরি নেই
+missing_no_barcode	%d ready products have no barcode	%d صنف جاهز بدون باركود	%dটি প্রস্তুত প্রোডাক্টে বারকোড নেই
+missing_optional_hint	Set selling price, category, unit, VAT or barcodes for all ready products at once.	حدد سعر البيع والتصنيف والوحدة والضريبة أو الباركود لكل الأصناف الجاهزة دفعة واحدة.	সব প্রস্তুত প্রোডাক্টের বিক্রয়মূল্য, ক্যাটাগরি, ইউনিট, ভ্যাট বা বারকোড একবারে দিন।
+missing_bulk_ready	Bulk edit ready products (%d)	تعديل جماعي للأصناف الجاهزة (%d)	প্রস্তুত প্রোডাক্ট একসাথে পরিবর্তন (%d)
+prep_all	Prepare pending rows automatically	تجهيز الأسطر المعلقة تلقائيًا	অপেক্ষমাণ সারি স্বয়ংক্রিয়ভাবে প্রস্তুত
+prep_invoice	Prepare rows automatically	تجهيز الأسطر تلقائيًا	সারি স্বয়ংক্রিয়ভাবে প্রস্তুত
+prep_done	New products: %1$d · Linked: %2$d · Need attention: %3$d	أصناف جديدة: %1$d · مرتبطة: %2$d · تحتاج مراجعة: %3$d	নতুন প্রোডাক্ট: %1$d · যুক্ত: %2$d · দেখা দরকার: %3$d
+set_auto_title	Automatic processing	المعالجة التلقائية	স্বয়ংক্রিয় প্রক্রিয়া
+set_auto_prepare	Create / link products automatically after reading	إنشاء / ربط الأصناف تلقائيًا بعد القراءة	পড়ার পর প্রোডাক্ট নিজে তৈরি / যুক্ত করুন
+set_auto_barcode	Give products without a printed barcode an in-store barcode	إعطاء الأصناف بلا باركود مطبوع باركودًا داخليًا	ছাপা বারকোড না থাকলে দোকানের নিজস্ব বারকোড দিন
+set_default_category	Category for new products	تصنيف الأصناف الجديدة	নতুন প্রোডাক্টের ক্যাটাগরি
+set_blank_sale	Leave SRATE empty when there is no selling price	ترك SRATE فارغًا عند عدم وجود سعر بيع	বিক্রয়মূল্য না থাকলে SRATE খালি রাখুন
+set_blank_sale_hint	Off: SRATE is 0 (as in earlier files). Turn on only if your POS accepts an empty SRATE.	إيقاف: SRATE = 0 (كما في الملفات السابقة). فعّله فقط إذا كانت نقطة البيع تقبل SRATE فارغًا.	বন্ধ: SRATE = 0 (আগের ফাইলের মতো)। আপনার POS খালি SRATE নিলে তবেই চালু করুন।
+tpl_title	POS Excel format	صيغة Excel لنقطة البيع	POS এক্সেল ফরম্যাট
+tpl_using_builtin	Using the built-in ZUNICO format: Sheet1, 16 columns A–P.	استخدام صيغة ZUNICO المدمجة: Sheet1، 16 عمودًا A–P.	বিল্ট-ইন ZUNICO ফরম্যাট: Sheet1, ১৬ কলাম A–P।
+tpl_using_file	Using headers from your verified POS file (sheet: %s).	استخدام عناوين ملف نقطة البيع الذي تم التحقق منه (الورقة: %s).	আপনার যাচাই করা POS ফাইলের হেডার ব্যবহার হচ্ছে (শিট: %s)।
+tpl_hint	Choose an Excel file that imported successfully into ZUNICO POS. The app compares its sheet name and every header with the export format.	اختر ملف Excel تم استيراده بنجاح في ZUNICO POS. يقارن التطبيق اسم الورقة وكل العناوين مع صيغة التصدير.	যে এক্সেল ফাইল ZUNICO POS-এ সফলভাবে ইমপোর্ট হয়েছিল সেটি বেছে নিন। অ্যাপ শিটের নাম ও প্রতিটি হেডার মিলিয়ে দেখবে।
+tpl_check	Check with my POS Excel file	التحقق بملف Excel الخاص بي	আমার POS এক্সেল দিয়ে যাচাই
+tpl_reset	Use built-in format	استخدام الصيغة المدمجة	বিল্ট-ইন ফরম্যাট ব্যবহার
+tpl_result_title	Format check	فحص الصيغة	ফরম্যাট যাচাই
+tpl_identical	Exactly the same as the app’s format.	مطابق تمامًا لصيغة التطبيق.	অ্যাপের ফরম্যাটের সাথে হুবহু এক।
+tpl_compatible	Same columns in the same order, with different header text or sheet name. You can use your file’s exact headers.	نفس الأعمدة بنفس الترتيب مع اختلاف نص العناوين أو اسم الورقة. يمكنك استخدام عناوين ملفك كما هي.	একই কলাম একই ক্রমে, কিন্তু হেডারের লেখা বা শিটের নাম আলাদা। আপনার ফাইলের হুবহু হেডার ব্যবহার করতে পারেন।
+tpl_incompatible	Columns differ from the app’s 16-column format. Nothing was changed. Please send this file to the developer.	الأعمدة تختلف عن صيغة التطبيق ذات 16 عمودًا. لم يتغير شيء. يرجى إرسال هذا الملف للمطور.	কলাম অ্যাপের ১৬-কলাম ফরম্যাট থেকে আলাদা। কিছু বদলানো হয়নি। ফাইলটি ডেভেলপারকে পাঠান।
+tpl_sheet	Sheet: %1$s · %2$d data rows	الورقة: %1$s · %2$d صف بيانات	শিট: %1$s · %2$dটি ডেটা সারি
+tpl_expected	expected	المتوقع	প্রত্যাশিত
+tpl_apply	Use these headers	استخدام هذه العناوين	এই হেডার ব্যবহার
+tpl_applied	Export now uses your file’s headers and sheet name.	يستخدم التصدير الآن عناوين ملفك واسم الورقة.	এক্সপোর্ট এখন আপনার ফাইলের হেডার ও শিটের নাম ব্যবহার করবে।
+xl_generate_pos	Generate POS Excel	إنشاء Excel نقطة البيع	POS এক্সেল তৈরি
+xl_stat_invoices	Invoices	الفواتير	ইনভয়েস
+xl_stat_products	Products	الأصناف	প্রোডাক্ট
+xl_stat_ready	Ready	جاهز	প্রস্তুত
+xl_stat_missing	Missing required info	معلومات مطلوبة ناقصة	প্রয়োজনীয় তথ্য বাকি
+xl_stat_duplicates	Duplicates	مكررة	ডুপ্লিকেট
+xl_scope_all	All ready products	كل الأصناف الجاهزة	সব প্রস্তুত প্রোডাক্ট
+xl_scope_invoice_n	Invoice #%d	فاتورة #%d	ইনভয়েস #%d
+xl_include_exported	Include products already exported before (re-export)	تضمين الأصناف المصدرة سابقًا (إعادة تصدير)	আগে এক্সপোর্ট হওয়া প্রোডাক্টও রাখুন (আবার এক্সপোর্ট)
+xl_excluded_hint	Products with missing required information or possible duplicates are left out until fixed.	الأصناف الناقصة أو المكررة المحتملة تُستبعد حتى تصحيحها.	প্রয়োজনীয় তথ্য বাকি বা সম্ভাব্য ডুপ্লিকেট প্রোডাক্ট ঠিক না হওয়া পর্যন্ত বাদ থাকবে।
+xl_no_sale_zero	%d products have no selling price: SRATE will be 0. Set prices with Bulk edit if needed.	%d صنف بدون سعر بيع: SRATE سيكون 0. حدد الأسعار بالتعديل الجماعي عند الحاجة.	%dটি প্রোডাক্টে বিক্রয়মূল্য নেই: SRATE হবে 0। দরকার হলে Bulk edit দিয়ে দাম দিন।
+xl_no_sale_blank	%d products have no selling price: SRATE will be empty.	%d صنف بدون سعر بيع: SRATE سيكون فارغًا.	%dটি প্রোডাক্টে বিক্রয়মূল্য নেই: SRATE খালি থাকবে।
+xl_share	Share Excel	مشاركة Excel	এক্সেল শেয়ার
+xl_qty_note	QTY is 0 for every product, so no opening stock is created. Invoice quantities stay in the app’s invoice records.	QTY = 0 لكل الأصناف، فلا يتم إنشاء مخزون افتتاحي. تبقى كميات الفواتير في سجلات التطبيق.	সব প্রোডাক্টের QTY = 0, তাই কোনো ওপেনিং স্টক তৈরি হবে না। ইনভয়েসের পরিমাণ অ্যাপের রেকর্ডে থাকবে।
+xl_confirm_imported	Confirm Imported	تأكيد الاستيراد	Imported নিশ্চিত করুন
+xl_confirm_imported_msg	Only confirm after you imported the file in ZUNICO POS and checked the products there. Mark %d product(s) as imported?	أكد فقط بعد استيراد الملف في ZUNICO POS والتحقق من الأصناف هناك. تعليم %d صنف كمستورد؟	ZUNICO POS-এ ফাইল ইমপোর্ট করে প্রোডাক্ট যাচাই করার পরেই নিশ্চিত করুন। %dটি প্রোডাক্ট Imported করবেন?
+xl_confirmed_n	%d products marked as imported	تم تعليم %d صنف كمستورد	%dটি প্রোডাক্ট Imported হিসেবে চিহ্নিত
+xl_advanced	Advanced tools	أدوات متقدمة	অ্যাডভান্সড টুলস
+xl_advanced_hint	Optional extra files. They are not needed for the normal product import.	ملفات إضافية اختيارية. لا حاجة لها في استيراد الأصناف العادي.	ঐচ্ছিক অতিরিক্ত ফাইল। সাধারণ প্রোডাক্ট ইমপোর্টের জন্য দরকার নেই।
+xl_advanced_generate	Generate price-update and record files	إنشاء ملفات تحديث الأسعار والسجلات	দাম আপডেট ও রেকর্ড ফাইল তৈরি
+xl_srate_note	Not verified in your POS. Test with one product first.	لم يتم التحقق منه في نقطة البيع. جرّب بصنف واحد أولًا.	আপনার POS-এ যাচাই হয়নি। আগে একটি প্রোডাক্ট দিয়ে পরীক্ষা করুন।
+xl_dup_codes	%s item codes are repeated in this selection	%s أكواد أصناف مكررة في هذا الاختيار	এই নির্বাচনে %sটি আইটেম কোড একাধিকবার আছে

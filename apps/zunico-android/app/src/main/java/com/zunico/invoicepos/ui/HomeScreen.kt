@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -51,15 +52,19 @@ fun HomeScreen(app: ZunicoApp, go: (String) -> Unit) {
     val productCount by remember { db.products().count() }.collectAsState(0)
     val invoiceCount by remember { db.invoices().count() }.collectAsState(0)
     val hasKey by app.repo.settings.hasKey.collectAsState()
+    val bulk by app.bulk.state.collectAsState()
+    val pendingRows by remember { db.invoices().pendingLines() }.collectAsState(emptyList())
+    val badInvoices by remember { db.invoices().problemInvoices() }.collectAsState(emptyList())
     val tiles = listOf(
         Tile(R.string.home_scan, Icons.Default.DocumentScanner, Routes.capture("scan"), true),
         Tile(R.string.home_upload, Icons.Default.CloudUpload, Routes.capture("upload"), true),
-        Tile(R.string.home_manual, Icons.Default.AddBox, Routes.product(0)),
+        Tile(R.string.xl_generate_pos, Icons.Default.TableChart, Routes.excel(), true),
+        Tile(R.string.missing_title, Icons.Default.ReportProblem, Routes.MISSING),
         Tile(R.string.home_products, Icons.Default.Inventory2, Routes.PRODUCTS),
         Tile(R.string.home_invoices, Icons.Default.ReceiptLong, Routes.invoices()),
-        Tile(R.string.home_suppliers, Icons.Default.LocalShipping, Routes.SUPPLIERS),
-        Tile(R.string.home_excel, Icons.Default.TableChart, Routes.excel()),
         Tile(R.string.home_exports, Icons.Default.History, Routes.EXPORTS),
+        Tile(R.string.home_manual, Icons.Default.AddBox, Routes.product(0)),
+        Tile(R.string.home_suppliers, Icons.Default.LocalShipping, Routes.SUPPLIERS),
         Tile(R.string.home_duplicates, Icons.Default.ContentCopy, Routes.DUPLICATES),
         Tile(R.string.home_settings, Icons.Default.Settings, Routes.SETTINGS),
     )
@@ -71,6 +76,17 @@ fun HomeScreen(app: ZunicoApp, go: (String) -> Unit) {
             item(span = { GridItemSpan(2) }) {
                 Column {
                     Text(stringResource(R.string.home_stats, productCount, invoiceCount), style = MaterialTheme.typography.bodyLarge)
+                    if (bulk.running || bulk.finished) {
+                        Spacer(Modifier.height(6.dp))
+                        BulkProgressCard(bulk, go, onRetry = { app.bulk.retry(it) }, onDismiss = { app.bulk.dismiss() }, onOpen = { go(Routes.invoice(it)) })
+                    }
+                    val attention = pendingRows.size + badInvoices.size
+                    if (attention > 0) {
+                        Spacer(Modifier.height(6.dp))
+                        Card(onClick = { go(Routes.MISSING) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+                            Text("⚠ " + stringResource(R.string.home_attention, attention), Modifier.padding(12.dp))
+                        }
+                    }
                     if (!hasKey) {
                         Spacer(Modifier.height(6.dp))
                         Card(onClick = { go(Routes.SETTINGS) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {

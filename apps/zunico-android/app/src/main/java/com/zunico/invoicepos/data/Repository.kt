@@ -16,6 +16,7 @@ import com.zunico.invoicepos.domain.Money
 import com.zunico.invoicepos.domain.Pricing
 import com.zunico.invoicepos.excel.PosWorkbooks
 import com.zunico.invoicepos.excel.TableReader
+import com.zunico.invoicepos.excel.TemplateCheck
 import com.zunico.invoicepos.excel.XlsxSheet
 import com.zunico.invoicepos.excel.XlsxWriter
 import com.zunico.invoicepos.util.Files
@@ -27,11 +28,11 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 /** A page the user added but which is not stored yet. */
-data class PendingPage(val uri: Uri, val mime: String, val rotation: Int = 0, val label: String? = null)
+data class PendingPage(val uri: Uri, val mime: String, val rotation: Int = 0, val label: String? = null, val newInvoice: Boolean = false)
 
 data class StoredPage(val file: File, val mime: String)
 
-data class AnalyzeOutcome(val invoiceId: Long, val error: AiException?)
+data class AnalyzeOutcome(val invoiceId: Long, val error: AiException?, val prep: Repository.PrepResult? = null)
 
 data class MatchResult(val product: ProductEntity?, val pos: PosProductEntity?, val reason: Matching.Reason)
 
@@ -60,6 +61,10 @@ class Repository(private val ctx: Context, val db: AppDatabase, val settings: Se
     private val products = db.products()
     private val barcodes = db.barcodes()
     private val catalog = db.catalog()
+
+    /** SQLite limits bound parameters (999 on older Android): query ids in chunks. */
+    private suspend fun byIds(ids: Collection<Long>): List<ProductEntity> =
+        ids.distinct().chunked(500).flatMap { products.byIds(it) }.sortedBy { it.id }
 
     // ====================== invoice capture & AI ======================
 
@@ -113,7 +118,8 @@ class Repository(private val ctx: Context, val db: AppDatabase, val settings: Se
             val inputs = all.map { if (it.mime == "application/pdf") PageInput.Pdf(it.file.readBytes()) else PageInput.Image(it.file.readBytes()) }
             val result = ClaudeInvoiceExtractor(key, s.model).extract(inputs)
             saveExtraction(id, result, all)
-            AnalyzeOutcome(id, null)
+            val prep = if (s.autoPrepare) autoPrepare(id) else null
+            AnalyzeOutcome(id, null, prep)
         } catch (e: AiException) {
             invoices.get(id)?.let {
                 val failed = existingInvoiceId == null || it.status == RecordStatus.FAILED || it.aiRawJson == null
@@ -308,24 +314,35 @@ class Repository(private val ctx: Context, val db: AppDatabase, val settings: Se
         return null
     }
 
+    /**
+     * Creates a library product from an invoice row: invoice name, size, brand, purchase rate
+     * and VAT; a new internal item code; the printed barcode only if it is valid and free (else
+     * an in-store barcode when that setting is on). Selling price is never invented.
+     */
     suspend fun createProductFromLine(lineId: Long, category: String?): Long = db.withTransaction {
         val l = invoices.line(lineId) ?: throw ValidationException("missing_line")
         if (l.productId != null) return@withTransaction l.productId
         if (l.nameEn.isNullOrBlank() && l.nameAr.isNullOrBlank()) throw ValidationException("prod_err_name")
         val inv = invoices.get(l.invoiceId)
         val s = settings.settings.value
-        val barcode = l.barcode?.takeIf { barcodeConflict(it, null) == null }
+        val printed = l.barcode?.takeIf { barcodeConflict(it, null) == null }
+        val generated = if (printed == null && s.autoBarcode) generateBarcode(null) else null
+        val barcode = printed ?: generated
         val rate = purchaseRateOf(l)
-        val p = ProductEntity(
+        val p0 = ProductEntity(
+            itemCode = generateItemCode(),
             nameEn = l.nameEn, nameAr = l.nameAr, normalizedName = Matching.normalize(l.nameEn ?: l.nameAr), size = l.size, brand = l.brand,
-            category = category?.takeIf { it.isNotBlank() }, barcode = barcode, barcodeSource = barcode?.let { BarcodeSource.INVOICE.name },
+            category = (category ?: s.defaultCategory).takeIf { it.isNotBlank() }, barcode = barcode,
+            barcodeSource = when { printed != null -> BarcodeSource.INVOICE.name; generated != null -> BarcodeSource.GENERATED.name; else -> null },
             supplierItemRef = l.supplierItemRef, supplierId = inv?.supplierId, unit = normalizeUnit(l.unit), purchaseRate = rate,
             vatPercent = l.vatPercent ?: inv?.vatPercent ?: s.defaultVat, manufacturer = s.defaultManufacturer,
             piecesPerBox = l.piecesPerPack, status = RecordStatus.DRAFT, sourceInvoiceId = l.invoiceId,
-            notes = if (l.barcode != null && barcode == null) "Invoice barcode ${l.barcode} already in use; not assigned." else null,
+            notes = if (l.barcode != null && printed == null) "Invoice barcode ${l.barcode} already in use; not assigned." else null,
         )
+        val p = p0.copy(status = Readiness.statusFor(p0))
         val id = products.insert(p)
-        barcode?.let { barcodes.insert(BarcodeHistoryEntity(it, id, BarcodeSource.INVOICE.name, "Invoice #${l.invoiceId}")) }
+        printed?.let { barcodes.insert(BarcodeHistoryEntity(it, id, BarcodeSource.INVOICE.name, "Invoice #${l.invoiceId}")) }
+        generated?.let { barcodes.attach(it, id) }
         if (rate != null) products.insertPrice(PriceHistoryEntity(productId = id, kind = "PURCHASE", oldValue = null, newValue = rate, source = "INVOICE", invoiceId = l.invoiceId))
         invoices.updateLine(l.copy(productId = id, decision = LineDecision.NEW_PRODUCT))
         id
@@ -389,7 +406,7 @@ class Repository(private val ctx: Context, val db: AppDatabase, val settings: Se
             category = p0.category?.trim()?.takeIf { it.isNotEmpty() },
             normalizedName = Matching.normalize(p0.nameEn ?: p0.nameAr),
             updatedAt = now(),
-        )
+        ).let { it.copy(status = Readiness.statusFor(it)) }
         if (p.nameEn.isNullOrBlank() && p.nameAr.isNullOrBlank()) throw ValidationException("prod_err_name")
         val old = if (p.id != 0L) products.get(p.id) else null
         p.barcode?.let { b ->
@@ -462,7 +479,7 @@ class Repository(private val ctx: Context, val db: AppDatabase, val settings: Se
 
     suspend fun generateMissing(ids: List<Long>): Pair<Int, Int> {
         var codes = 0; var bcs = 0
-        for (p in products.byIds(ids)) {
+        for (p in byIds(ids)) {
             if (p.existsInPos) continue
             var q = p
             if (q.itemCode == null) { q = q.copy(itemCode = generateItemCode()); codes++ }
@@ -472,12 +489,16 @@ class Repository(private val ctx: Context, val db: AppDatabase, val settings: Se
         return codes to bcs
     }
 
-    data class BulkEdit(val markup: Double? = null, val sale: Double? = null, val roundStep: Double? = null, val category: String? = null, val status: RecordStatus? = null)
+    data class BulkEdit(
+        val markup: Double? = null, val sale: Double? = null, val roundStep: Double? = null, val category: String? = null,
+        val status: RecordStatus? = null, val unit: String? = null, val vat: Double? = null,
+        val generateCodes: Boolean = false, val generateBarcodes: Boolean = false, val duplicateOk: Boolean? = null,
+    )
 
     suspend fun bulkEdit(ids: List<Long>, e: BulkEdit): Int {
         var n = 0
         val s = settings.settings.value
-        for (p in products.byIds(ids)) {
+        for (p in byIds(ids)) {
             var q = p
             if (e.markup != null && p.purchaseRate != null) {
                 var sale = Pricing.saleFromMarkup(p.purchaseRate, e.markup)
@@ -485,7 +506,12 @@ class Repository(private val ctx: Context, val db: AppDatabase, val settings: Se
                 q = q.copy(saleRate = e.roundStep?.let { Pricing.roundUp(sale, it) } ?: sale)
             }
             if (e.sale != null) q = q.copy(saleRate = e.roundStep?.let { Pricing.roundUp(e.sale, it) } ?: e.sale)
-            if (e.category != null) q = q.copy(category = e.category)
+            if (e.category != null) q = q.copy(category = e.category.trim().ifEmpty { null })
+            if (e.unit != null && e.unit.isNotBlank()) q = q.copy(unit = e.unit.trim().uppercase())
+            if (e.vat != null) q = q.copy(vatPercent = e.vat)
+            if (e.duplicateOk != null) q = q.copy(duplicateOk = e.duplicateOk)
+            if (!p.existsInPos && e.generateCodes && q.itemCode == null) q = q.copy(itemCode = generateItemCode())
+            if (!p.existsInPos && e.generateBarcodes && q.barcode == null) q = q.copy(barcode = generateBarcode(q.id), barcodeSource = BarcodeSource.GENERATED.name)
             if (e.status != null && e.status != RecordStatus.IMPORTED_CONFIRMED) q = q.copy(status = e.status)
             if (q != p) { saveProduct(q); n++ }
         }
@@ -527,7 +553,7 @@ class Repository(private val ctx: Context, val db: AppDatabase, val settings: Se
         )
     }
 
-    suspend fun productsForIds(ids: List<Long>) = products.byIds(ids)
+    suspend fun productsForIds(ids: List<Long>) = byIds(ids)
     suspend fun productsForInvoice(invoiceId: Long) = products.forInvoice(invoiceId)
     suspend fun allProducts() = products.all()
 
@@ -543,7 +569,7 @@ class Repository(private val ctx: Context, val db: AppDatabase, val settings: Se
         val invEntries = invoiceIds.mapNotNull { id ->
             invoices.get(id)?.let { inv ->
                 val ls = invoices.linesNow(id)
-                Triple(inv, ls, products.byIds(ls.mapNotNull { it.productId }).associateBy { it.id })
+                Triple(inv, ls, byIds(ls.mapNotNull { it.productId }).associateBy { it.id })
             }
         }
         val sheets: Map<ExportKind, List<XlsxSheet>> = mapOf(
@@ -566,9 +592,9 @@ class Repository(private val ctx: Context, val db: AppDatabase, val settings: Se
         db.exports().insert(ExportEntity(batchId = batch.batchId, fileName = kind.fileName, kind = kind.name, downloadsUri = downloadsUri,
             localPath = file.absolutePath, invoiceId = batch.invoiceId, rowCount = batch.rowCounts[kind] ?: 0, productIds = batch.productIds.joinToString(",")))
         if (kind == ExportKind.PRODUCT_IMPORT) {
-            products.byIds(batch.productIds).filter { !it.existsInPos && it.itemCode != null && it.status in setOf(RecordStatus.DRAFT, RecordStatus.READY, RecordStatus.HOLD, RecordStatus.FAILED) }
+            byIds(batch.productIds).filter { !it.existsInPos && it.itemCode != null && it.status in setOf(RecordStatus.DRAFT, RecordStatus.READY, RecordStatus.HOLD, RecordStatus.FAILED) }
                 .forEach { products.update(it.copy(status = RecordStatus.EXPORTED, updatedAt = now())) }
-            val invIds = (listOfNotNull(batch.invoiceId) + products.byIds(batch.productIds).mapNotNull { it.sourceInvoiceId }).distinct()
+            val invIds = (listOfNotNull(batch.invoiceId) + byIds(batch.productIds).mapNotNull { it.sourceInvoiceId }).distinct()
             invIds.forEach { id -> invoices.get(id)?.let { if (it.status == RecordStatus.DRAFT || it.status == RecordStatus.READY) invoices.update(it.copy(status = RecordStatus.EXPORTED, updatedAt = now())) } }
         }
     }
@@ -646,7 +672,188 @@ class Repository(private val ctx: Context, val db: AppDatabase, val settings: Se
         DuplicateReport(bc, cc, nm, inv)
     }
 
+
+    // ====================== v1.2 automatic preparation ======================
+
+    data class PrepResult(val created: Int, val linked: Int, val attention: Int, val duplicateInvoice: Boolean)
+
+    private val prepMutex = kotlinx.coroutines.sync.Mutex()
+
+    private fun ProductEntity.isSameAsPos(pos: PosProductEntity) = existsInPos && itemCode != null && itemCode == pos.itemCode
+
+    /** Possible existing products for an invoice row (library and POS list); different sizes are not matches. */
+    private fun matchTargets(line: InvoiceLineEntity, supplierId: Long?, lib: List<ProductEntity>, pos: List<PosProductEntity>): List<MatchResult> {
+        val c = Matching.Candidate(line.barcode, line.nameEn, line.nameAr, line.size, line.brand, line.supplierItemRef, supplierId)
+        val out = ArrayList<MatchResult>()
+        for (p in lib) {
+            if (p.status == RecordStatus.FAILED) continue
+            val r = Matching.compare(c, p.candidate()) ?: continue
+            if (r != Matching.Reason.SAME_NAME_DIFFERENT_SIZE) out += MatchResult(p, null, r)
+        }
+        val full = Matching.normalize(Matching.displayName(line.nameEn, line.size))
+        for (p in pos) {
+            val r = Matching.compare(c, Matching.Candidate(p.barcode, p.name, p.name, null, null))
+            val reason = when {
+                r == null || r == Matching.Reason.SAME_NAME_DIFFERENT_SIZE ->
+                    if (full.isNotEmpty() && p.normalizedName == full) Matching.Reason.SAME_NAME_SIZE_BRAND else null
+                else -> r
+            } ?: continue
+            if (out.none { it.product?.isSameAsPos(p) == true }) out += MatchResult(null, p, reason)
+        }
+        return out.distinctBy { it.product?.let { p -> "p${p.id}" } ?: "pos${it.pos!!.id}" }
+    }
+
+    /**
+     * Problems that stop a row from becoming a product automatically: missing name, quantity or
+     * price, a row total that does not match, an invalid barcode, or the AI being unsure about
+     * one of those values (until the row is edited/confirmed by the user).
+     */
+    fun lineProblems(l: InvoiceLineEntity): List<String> {
+        if (l.decision != LineDecision.PENDING || l.productId != null) return emptyList()
+        val out = ArrayList<String>()
+        l.issuesText?.lineSequence()?.forEach { row ->
+            val code = row.substringBefore(':').trim()
+            when (code) {
+                InvoiceValidator.Code.AI_UNCERTAIN.name -> if (!l.reviewed) {
+                    val fields = row.substringAfter(':').split(',').map { it.trim() }
+                    if (fields.any { it in CRITICAL_FIELDS }) out += code
+                }
+                in BLOCKING_CODES -> out += code
+            }
+        }
+        return out.distinct()
+    }
+
+    /**
+     * Prepares every pending row of an invoice without user clicks: a row with exactly one
+     * matching existing product is linked to it (the product is not changed), a row with no
+     * match becomes a new product, and rows with problems or several possible matches wait in
+     * Missing Information. Rows of a probable duplicate invoice are not turned into products
+     * unless [allowDuplicateInvoice].
+     */
+    suspend fun autoPrepare(invoiceId: Long, allowDuplicateInvoice: Boolean = false): PrepResult = prepMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val inv = invoices.get(invoiceId) ?: return@withContext PrepResult(0, 0, 0, false)
+            val pending = invoices.linesNow(invoiceId).filter { it.productId == null && it.decision == LineDecision.PENDING }
+            val dup = inv.issuesText?.lineSequence()?.any { it.startsWith("DUPLICATE") } == true
+            if (dup && !allowDuplicateInvoice) return@withContext PrepResult(0, 0, pending.size, true)
+            val lib = products.all().toMutableList()
+            val pos = catalog.allPos()
+            var created = 0; var linked = 0; var attention = 0
+            for (l in pending) {
+                if (lineProblems(l).isNotEmpty()) { attention++; continue }
+                val targets = matchTargets(l, inv.supplierId, lib, pos)
+                when {
+                    targets.isEmpty() -> {
+                        val id = createProductFromLine(l.id, null)
+                        products.get(id)?.let { lib += it }
+                        created++
+                    }
+                    targets.size == 1 -> {
+                        val t = targets.first()
+                        if (t.product != null) linkLine(l.id, t.product.id)
+                        else { val id = linkLineToPos(l.id, t.pos!!, null); products.get(id)?.let { lib += it } }
+                        linked++
+                    }
+                    else -> attention++
+                }
+            }
+            invoices.get(invoiceId)?.let {
+                if (attention == 0 && it.status == RecordStatus.DRAFT) invoices.update(it.copy(status = RecordStatus.READY, updatedAt = now()))
+            }
+            PrepResult(created, linked, attention, dup)
+        }
+    }
+
+    /** Runs [autoPrepare] on every invoice that still has pending rows (e.g. records from older versions). */
+    suspend fun autoPrepareAll(): PrepResult {
+        var c = 0; var l = 0; var a = 0; var d = false
+        for (id in invoices.idsWithPendingLines()) {
+            val r = autoPrepare(id)
+            c += r.created; l += r.linked; a += r.attention; d = d || r.duplicateInvoice
+        }
+        return PrepResult(c, l, a, d)
+    }
+
+    /** User corrected/confirmed a row: save it as reviewed, re-check, and prepare it automatically if it is now valid. */
+    suspend fun fixLine(line: InvoiceLineEntity) {
+        updateLine(line.copy(reviewed = true))
+        if (settings.settings.value.autoPrepare) autoPrepare(line.invoiceId)
+    }
+
+    /** Several possible matches for a pending row (shown in Missing Information). */
+    suspend fun matchCount(l: InvoiceLineEntity): Int {
+        val inv = invoices.get(l.invoiceId)
+        return matchTargets(l, inv?.supplierId, products.all(), catalog.allPos()).size
+    }
+
+    // ====================== v1.2 readiness, single export, confirmation ======================
+
+    suspend fun readiness(scope: Set<Long>? = null, includeExported: Boolean = false): Readiness.Result = withContext(Dispatchers.IO) {
+        Readiness.compute(products.all(), catalog.allPos(), scope, includeExported)
+    }
+
+    /** Builds only Product_Import.xlsx with the given (ready) products. Nothing is marked yet. */
+    suspend fun generateProductImport(list: List<ProductEntity>): GeneratedBatch = withContext(Dispatchers.IO) {
+        if (list.isEmpty()) throw ValidationException("xl_none")
+        val dupBarcodes = list.mapNotNull { it.barcode }.groupingBy { it }.eachCount().count { it.value > 1 }
+        if (dupBarcodes > 0) throw ValidationException("xl_dup_barcodes", dupBarcodes.toString())
+        val dupCodes = list.mapNotNull { it.itemCode }.groupingBy { it }.eachCount().count { it.value > 1 }
+        if (dupCodes > 0) throw ValidationException("xl_dup_codes", dupCodes.toString())
+        val batch = Files.stamp()
+        val dir = File(Files.dir(ctx, "exports"), batch).apply { mkdirs() }
+        val f = File(dir, ExportKind.PRODUCT_IMPORT.fileName)
+        f.outputStream().buffered().use { XlsxWriter.write(it, listOf(PosWorkbooks.productImport(list, settings.settings.value.exportOptions()))) }
+        GeneratedBatch(batch, mapOf(ExportKind.PRODUCT_IMPORT to f), mapOf(ExportKind.PRODUCT_IMPORT to list.size), list.map { it.id }, null)
+    }
+
+    /** After the user checked the import in ZUNICO POS: Exported → Imported (manually confirmed). */
+    suspend fun confirmImported(productIds: Collection<Long>): Int = db.withTransaction {
+        var n = 0
+        val touchedInvoices = HashSet<Long>()
+        for (p in byIds(productIds)) {
+            if (p.status != RecordStatus.EXPORTED) continue
+            products.update(p.copy(status = RecordStatus.IMPORTED_CONFIRMED, updatedAt = now())); n++
+            p.sourceInvoiceId?.let { touchedInvoices += it }
+        }
+        for (id in touchedInvoices) {
+            val inv = invoices.get(id) ?: continue
+            val newOnes = invoices.linesNow(id).filter { it.decision == LineDecision.NEW_PRODUCT }.mapNotNull { it.productId }
+            if (inv.status == RecordStatus.EXPORTED && byIds(newOnes).all { it.status == RecordStatus.IMPORTED_CONFIRMED })
+                invoices.update(inv.copy(status = RecordStatus.IMPORTED_CONFIRMED, updatedAt = now()))
+        }
+        n
+    }
+
+    suspend fun exportProductIds(e: ExportEntity): List<Long> = e.productIds.split(',').mapNotNull { it.trim().toLongOrNull() }
+
+    /** Products of one Product_Import export: how many are still waiting for confirmation. */
+    suspend fun exportState(e: ExportEntity): Pair<Int, Int> {
+        val ps = byIds(exportProductIds(e))
+        return ps.count { it.status == RecordStatus.EXPORTED } to ps.count { it.status == RecordStatus.IMPORTED_CONFIRMED }
+    }
+
+    // ====================== v1.2 POS template check ======================
+
+    suspend fun checkTemplate(uri: Uri): TemplateCheck.Report = withContext(Dispatchers.IO) {
+        val (sheet, rows) = ctx.contentResolver.openInputStream(uri)?.use { TableReader.readFirstSheet(it) } ?: error("Cannot open file")
+        TemplateCheck.check(sheet, rows)
+    }
+
+    /** Use the real file's exact header texts and sheet name for Product_Import (only if compatible). */
+    fun applyTemplate(r: TemplateCheck.Report) {
+        require(r.compatible)
+        settings.update(settings.settings.value.copy(templateSheet = r.sheetName ?: "Sheet1", templateHeaders = r.foundHeaders))
+    }
+
+    fun resetTemplate() = settings.update(settings.settings.value.copy(templateSheet = null, templateHeaders = null))
+
     companion object {
+        private val BLOCKING_CODES = setOf(
+            InvoiceValidator.Code.MISSING_NAME.name, InvoiceValidator.Code.MISSING_QTY.name, InvoiceValidator.Code.MISSING_PRICE.name,
+            InvoiceValidator.Code.LINE_TOTAL_MISMATCH.name, InvoiceValidator.Code.BARCODE_INVALID.name,
+        )
+        private val CRITICAL_FIELDS = setOf("name_en", "name_ar", "quantity", "unit_price", "line_total", "discount", "barcode")
         private const val C_CODE = "itemcode"
         private const val C_BARCODE = "barcode"
     }

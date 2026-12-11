@@ -9,7 +9,10 @@ import javax.xml.parsers.SAXParserFactory
 /** Reads the first worksheet of an .xlsx, or a .csv, into rows of strings (for POS product lists). */
 object TableReader {
 
-    fun readXlsx(input: InputStream): List<List<String>> {
+    fun readXlsx(input: InputStream): List<List<String>> = readFirstSheet(input).second
+
+    /** Returns the first worksheet's name (as shown in Excel) and its rows. */
+    fun readFirstSheet(input: InputStream): Pair<String?, List<List<String>>> {
         val parts = HashMap<String, ByteArray>()
         ZipInputStream(input).use { z ->
             while (true) {
@@ -21,7 +24,18 @@ object TableReader {
         val shared = parts["xl/sharedStrings.xml"]?.let { parseShared(it) } ?: emptyList()
         val sheetPath = firstSheetPath(parts) ?: throw IllegalArgumentException("No worksheet found")
         val bytes = parts[sheetPath] ?: throw IllegalArgumentException("Worksheet $sheetPath missing")
-        return parseSheet(bytes, shared)
+        return firstSheetName(parts) to parseSheet(bytes, shared)
+    }
+
+    private fun firstSheetName(parts: Map<String, ByteArray>): String? {
+        val wb = parts["xl/workbook.xml"] ?: return null
+        var name: String? = null
+        sax().parse(wb.inputStream(), object : DefaultHandler() {
+            override fun startElement(u: String?, l: String?, q: String, a: Attributes) {
+                if (name == null && local(q) == "sheet") name = a.getValue("name")
+            }
+        })
+        return name
     }
 
     private fun sax() = SAXParserFactory.newInstance().apply { isNamespaceAware = false }.newSAXParser()

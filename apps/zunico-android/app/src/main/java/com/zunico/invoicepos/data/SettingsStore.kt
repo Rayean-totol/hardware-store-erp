@@ -26,8 +26,20 @@ data class AppSettings(
     val roundStep: Double = 0.25,
     val mrpMode: MrpMode = MrpMode.SAME_AS_SRATE,
     val saleIncludesVat: Boolean = false,
+    /** v1.2: create/link products automatically after AI reading. */
+    val autoPrepare: Boolean = true,
+    /** v1.2: give new products without a printed barcode an in-store barcode automatically. */
+    val autoBarcode: Boolean = false,
+    /** v1.2: category for new products (as named in the POS); blank = none. */
+    val defaultCategory: String = "",
+    /** v1.2: write an empty SRATE/MRP cell instead of 0 when no selling price is set. */
+    val blankSaleWhenMissing: Boolean = false,
+    /** v1.2: sheet name and 16 header texts confirmed from the user's real POS file (null = built-in). */
+    val templateSheet: String? = null,
+    val templateHeaders: List<String?>? = null,
 ) {
-    fun exportOptions() = ExportOptions(mrpMode, saleIncludesVat, defaultUnit, defaultManufacturer)
+    fun exportOptions() = ExportOptions(mrpMode, saleIncludesVat, defaultUnit, defaultManufacturer, blankSaleWhenMissing,
+        templateSheet ?: "Sheet1", templateHeaders)
 
     companion object {
         const val DEFAULT_MODEL = "claude-opus-5-5"
@@ -58,6 +70,17 @@ class SettingsStore(context: Context) {
         roundStep = prefs.getFloat("round", 0.25f).toDouble(),
         mrpMode = runCatching { MrpMode.valueOf(prefs.getString("mrp", MrpMode.SAME_AS_SRATE.name)!!) }.getOrDefault(MrpMode.SAME_AS_SRATE),
         saleIncludesVat = prefs.getBoolean("saleInclVat", false),
+        autoPrepare = prefs.getBoolean("autoPrepare", true),
+        autoBarcode = prefs.getBoolean("autoBarcode", false),
+        defaultCategory = prefs.getString("defaultCategory", "")!!,
+        blankSaleWhenMissing = prefs.getBoolean("blankSale", false),
+        templateSheet = prefs.getString("templateSheet", null),
+        templateHeaders = prefs.getString("templateHeaders", null)?.let { raw ->
+            runCatching {
+                val a = org.json.JSONArray(raw)
+                (0 until a.length()).map { if (a.isNull(it)) null else a.getString(it) }
+            }.getOrNull()?.takeIf { it.size == 16 }
+        },
     )
 
     fun update(s: AppSettings) {
@@ -67,6 +90,10 @@ class SettingsStore(context: Context) {
             .putInt("codeDigits", s.itemCodeDigits.coerceIn(3, 12)).putString("barcodePrefix", s.barcodePrefix)
             .putFloat("markup", s.defaultMarkup.toFloat()).putFloat("round", s.roundStep.toFloat())
             .putString("mrp", s.mrpMode.name).putBoolean("saleInclVat", s.saleIncludesVat)
+            .putBoolean("autoPrepare", s.autoPrepare).putBoolean("autoBarcode", s.autoBarcode)
+            .putString("defaultCategory", s.defaultCategory.trim()).putBoolean("blankSale", s.blankSaleWhenMissing)
+            .putString("templateSheet", s.templateSheet)
+            .putString("templateHeaders", s.templateHeaders?.let { h -> org.json.JSONArray().also { a -> h.forEach { a.put(it ?: org.json.JSONObject.NULL) } }.toString() })
             .apply()
         _settings.value = load()
     }

@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -142,26 +143,49 @@ fun SupplierScreen(app: ZunicoApp, onBack: () -> Unit, showInvoices: (Long) -> U
 @Composable
 fun ExportsScreen(app: ZunicoApp, onBack: () -> Unit) {
     val list by remember { app.repo.db.exports().all() }.collectAsState(emptyList())
+    val products by remember { app.repo.db.products().observeAll() }.collectAsState(emptyList())
+    val statusById = remember(products) { products.associate { it.id to it.status } }
     val ctx = LocalContext.current
-    AppScaffold(stringResource(R.string.exp_title), onBack) { pad ->
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var confirm by remember { mutableStateOf<com.zunico.invoicepos.data.ExportEntity?>(null) }
+    AppScaffold(stringResource(R.string.exp_title), onBack, snackbar) { pad ->
         if (list.isEmpty()) Text(stringResource(R.string.exp_empty), Modifier.padding(pad).padding(16.dp))
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Text(stringResource(R.string.exp_hint), style = MaterialTheme.typography.bodySmall) }
             items(list, key = { it.id }) { e ->
+                val ids = remember(e.id) { e.productIds.split(',').mapNotNull { it.trim().toLongOrNull() } }
+                val isImport = e.kind == com.zunico.invoicepos.data.ExportKind.PRODUCT_IMPORT.name
+                val waiting = if (isImport) ids.count { statusById[it] == RecordStatus.EXPORTED } else 0
+                val confirmed = if (isImport) ids.count { statusById[it] == RecordStatus.IMPORTED_CONFIRMED } else 0
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(e.fileName, fontWeight = FontWeight.SemiBold)
                         Text("${fmtDate(e.createdAt)} · ${stringResource(R.string.exp_rows, e.rowCount)}", style = MaterialTheme.typography.bodySmall)
                         Text(if (e.downloadsUri != null) "Download/ZUNICO/${e.batchId}" else stringResource(R.string.share), style = MaterialTheme.typography.bodySmall)
+                        if (isImport) Text(
+                            if (waiting == 0 && confirmed > 0) "✔ " + stringResource(R.string.exp_all_confirmed, confirmed)
+                            else stringResource(R.string.exp_waiting, waiting, confirmed),
+                            color = if (waiting == 0 && confirmed > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                         val f = File(e.localPath)
-                        if (f.exists()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { runCatching { ctx.startActivity(Files.shareIntent(ctx, listOf(f), whatsapp = true)) } }) { Text(stringResource(R.string.xl_share_whatsapp)) }
-                            OutlinedButton(onClick = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (f.exists()) OutlinedButton(onClick = {
                                 try { ctx.startActivity(Files.shareIntent(ctx, listOf(f), whatsapp = false)) } catch (_: ActivityNotFoundException) {}
-                            }) { Text(stringResource(R.string.share)) }
+                            }) { Text(stringResource(R.string.xl_share)) }
+                            if (isImport && waiting > 0) Button(onClick = { confirm = e }) { Text(stringResource(R.string.xl_confirm_imported)) }
                         }
                     }
                 }
             }
         }
+    }
+    confirm?.let { e ->
+        val ids = e.productIds.split(',').mapNotNull { it.trim().toLongOrNull() }
+        ConfirmDialog(stringResource(R.string.xl_confirm_imported_msg, ids.size), {
+            confirm = null
+            scope.launch { snackbar.showSnackbar(ctx.getString(R.string.xl_confirmed_n, app.repo.confirmImported(ids))) }
+        }) { confirm = null }
     }
 }

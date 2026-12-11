@@ -53,6 +53,23 @@ interface InvoiceDao {
     @Query("SELECT * FROM invoice_lines WHERE invoiceId = :id ORDER BY lineNo") suspend fun linesNow(id: Long): List<InvoiceLineEntity>
     @Query("SELECT * FROM invoice_lines WHERE productId = :productId ORDER BY id DESC") suspend fun linesForProduct(productId: Long): List<InvoiceLineEntity>
     @Query("DELETE FROM invoice_lines WHERE id = :id AND productId IS NULL") suspend fun deleteUnlinkedLine(id: Long)
+
+    /** Rows not yet turned into / linked to a product and not skipped, in invoices that were read. */
+    @Query("""SELECT l.* FROM invoice_lines l JOIN invoices i ON i.id = l.invoiceId
+        WHERE l.productId IS NULL AND l.decision = 'PENDING' AND i.status IN ('DRAFT','READY','HOLD')
+        ORDER BY l.invoiceId DESC, l.lineNo""")
+    fun pendingLines(): Flow<List<InvoiceLineEntity>>
+
+    @Query("""SELECT DISTINCT l.invoiceId FROM invoice_lines l JOIN invoices i ON i.id = l.invoiceId
+        WHERE l.productId IS NULL AND l.decision = 'PENDING' AND i.status IN ('DRAFT','READY')""")
+    suspend fun idsWithPendingLines(): List<Long>
+
+    /** Invoices that failed, were never read, or have invoice-level warnings (pages, totals, duplicate). */
+    @Query("""SELECT * FROM invoices WHERE status = 'FAILED' OR (aiRawJson IS NULL AND status IN ('DRAFT','READY'))
+        OR (issuesText IS NOT NULL AND status IN ('DRAFT','READY','HOLD')) ORDER BY id DESC""")
+    fun problemInvoices(): Flow<List<InvoiceEntity>>
+
+    @Query("SELECT * FROM invoices ORDER BY id DESC") fun observeAll(): Flow<List<InvoiceEntity>>
 }
 
 @Dao
@@ -67,6 +84,7 @@ interface ProductDao {
     @Query("SELECT * FROM products WHERE normalizedName = :n") suspend fun byNormalizedName(n: String): List<ProductEntity>
     @Query("SELECT * FROM products WHERE supplierItemRef = :ref") suspend fun bySupplierRef(ref: String): List<ProductEntity>
     @Query("SELECT * FROM products ORDER BY id") suspend fun all(): List<ProductEntity>
+    @Query("SELECT * FROM products ORDER BY id") fun observeAll(): Flow<List<ProductEntity>>
     @Query("SELECT * FROM products WHERE sourceInvoiceId = :invoiceId OR id IN (SELECT productId FROM invoice_lines WHERE invoiceId = :invoiceId AND productId IS NOT NULL) ORDER BY id")
     suspend fun forInvoice(invoiceId: Long): List<ProductEntity>
     @Query("""SELECT * FROM products WHERE (:status = '' OR status = :status)

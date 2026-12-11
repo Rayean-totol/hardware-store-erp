@@ -6,6 +6,7 @@ import com.zunico.invoicepos.excel.PosWorkbooks
 import com.zunico.invoicepos.excel.TableReader
 import com.zunico.invoicepos.excel.XlsxWriter
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -49,6 +50,48 @@ class XlsxTest {
         val bytes = ByteArrayOutputStream().also { XlsxWriter.write(it, listOf(sheet)) }.toByteArray()
         File(outDir, "Product_Photo_Review.xlsx").writeBytes(bytes)
         assertEquals("NO PHOTO", TableReader.readXlsx(bytes.inputStream())[2][0])
+    }
+
+    /** Bulk exporter: 1 / 100 / 1,000 / 2,000 / 5,000 / 10,000 rows in ONE Product_Import.xlsx. */
+    @Test fun productImportScales() {
+        val report = StringBuilder("rows\tbytes\twrite_ms\tread_ms\n")
+        for (n in listOf(1, 100, 1000, 2000, 5000, 10000)) {
+            val list = (1..n).map { i ->
+                ProductEntity(id = i.toLong(), itemCode = "ZN" + i.toString().padStart(6, '0'), nameEn = "PIPE FITTING $i",
+                    nameAr = "قطعة توصيل $i", size = "${i % 7 + 1}/2\"", category = if (i % 3 == 0) "PLUMBING" else "ELECTRICAL",
+                    barcode = if (i % 2 == 0) "00" + (10000000000L + i).toString() else null, purchaseRate = 1.25 + i % 50,
+                    saleRate = if (i % 4 == 0) null else 2.5 + i % 50, unit = if (i % 5 == 0) "BOX" else "PC")
+            }
+            val f = File(outDir, "Product_Import_$n.xlsx")
+            val t0 = System.nanoTime()
+            f.outputStream().buffered().use { XlsxWriter.write(it, listOf(PosWorkbooks.productImport(list, ExportOptions()))) }
+            val t1 = System.nanoTime()
+            val (sheet, rows) = f.inputStream().use { TableReader.readFirstSheet(it) }
+            val t2 = System.nanoTime()
+            assertEquals("Sheet1", sheet)
+            assertEquals(n + 1, rows.size)
+            assertEquals(PosWorkbooks.PRODUCT_IMPORT_HEADERS.map { it ?: "" }, rows[0])
+            val last = rows[n]
+            assertEquals("ZN" + n.toString().padStart(6, '0'), last[1])
+            assertEquals("قطعة توصيل $n ${n % 7 + 1}/2\"", last[11])
+            if (n % 2 == 0) assertEquals("00" + (10000000000L + n), last[9]) else assertEquals("", last[9])
+            assertEquals(rows.drop(1).map { it[1] }.toSet().size, n) // no duplicate codes
+            assertTrue(rows.drop(1).all { it[12] == "0" && it[13] == "" && it[14] == "" })
+            report.append("$n\t${f.length()}\t${(t1 - t0) / 1_000_000}\t${(t2 - t1) / 1_000_000}\n")
+        }
+        File(outDir, "scale_report.tsv").writeText(report.toString())
+        println(report)
+    }
+
+    @Test fun blankSaleAndCustomHeaders() {
+        val hdr = PosWorkbooks.PRODUCT_IMPORT_HEADERS.toMutableList().also { it[10] = "MANUFACTURER" }
+        val bytes = ByteArrayOutputStream().also {
+            XlsxWriter.write(it, listOf(PosWorkbooks.productImport(products, ExportOptions(blankSaleWhenMissing = true, sheetName = "Items", headers = hdr))))
+        }.toByteArray()
+        val (sheet, rows) = TableReader.readFirstSheet(bytes.inputStream())
+        assertEquals("Items", sheet); assertEquals("MANUFACTURER", rows[0][10])
+        assertEquals("", rows[2][3]); assertEquals("", rows[2][4]) // no sale price → empty MRP/SRATE
+        assertEquals("15.6", rows[1][4])
     }
 
     @Test fun csvReader() {
