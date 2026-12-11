@@ -20,6 +20,7 @@ import com.zunico.invoicepos.excel.XlsxSheet
 import com.zunico.invoicepos.excel.XlsxWriter
 import com.zunico.invoicepos.util.Files
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.math.BigDecimal
@@ -82,13 +83,31 @@ class Repository(private val ctx: Context, val db: AppDatabase, val settings: Se
      * page of the invoice to the AI. On failure the record is kept with status Failed (new
      * invoices) and the error message, so nothing is lost.
      */
-    suspend fun analyze(newPages: List<StoredPage>, existingInvoiceId: Long? = null): AnalyzeOutcome = withContext(Dispatchers.IO) {
+    /** One AI run at a time, so a double tap or a retry cannot create a second record or run twice. */
+    private val aiMutex = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Reads an invoice with AI. With [existingInvoiceId] the same record is reused (retry or
+     * added pages): its saved pages are sent again, no new invoice record is created, and rows
+     * already linked to products or skipped are kept.
+     */
+    suspend fun analyze(newPages: List<StoredPage>, existingInvoiceId: Long? = null): AnalyzeOutcome = aiMutex.withLock {
+        withContext(Dispatchers.IO) { analyzeLocked(newPages, existingInvoiceId) }
+    }
+
+    /** Retry AI analysis for a saved (e.g. Failed) invoice using its stored pages. */
+    suspend fun retryAnalysis(invoiceId: Long): AnalyzeOutcome = analyze(emptyList(), invoiceId)
+
+    private suspend fun analyzeLocked(newPages: List<StoredPage>, existingInvoiceId: Long?): AnalyzeOutcome {
+        val existing = existingInvoiceId?.let { invoices.get(it) }
+        require(existingInvoiceId == null || existing != null) { "Invoice $existingInvoiceId not found" }
         val id = existingInvoiceId ?: invoices.insert(InvoiceEntity(status = RecordStatus.DRAFT))
         attachFiles(id, newPages)
-        val all = invoices.filesNow(id).map { StoredPage(File(it.path), it.mimeType) }
+        val all = invoices.filesNow(id).map { StoredPage(File(it.path), it.mimeType) }.filter { it.file.exists() }
         invoices.get(id)?.let { invoices.update(it.copy(pagesUploaded = pageCount(all), updatedAt = now())) }
         val s = settings.settings.value
-        try {
+        return try {
+            if (all.isEmpty()) throw AiException(AiException.Kind.BAD_REPLY, "No saved pages for this invoice")
             val key = settings.apiKey()
             if (key.isNullOrBlank()) throw AiException(AiException.Kind.NO_KEY, "No API key")
             val inputs = all.map { if (it.mime == "application/pdf") PageInput.Pdf(it.file.readBytes()) else PageInput.Image(it.file.readBytes()) }
@@ -97,7 +116,7 @@ class Repository(private val ctx: Context, val db: AppDatabase, val settings: Se
             AnalyzeOutcome(id, null)
         } catch (e: AiException) {
             invoices.get(id)?.let {
-                val failed = existingInvoiceId == null || it.status == RecordStatus.FAILED
+                val failed = existingInvoiceId == null || it.status == RecordStatus.FAILED || it.aiRawJson == null
                 invoices.update(it.copy(status = if (failed) RecordStatus.FAILED else it.status, errorMessage = "${e.kind}: ${e.message}", updatedAt = now()))
             }
             AnalyzeOutcome(id, e)

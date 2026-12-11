@@ -283,3 +283,8 @@ issue_MISSING_DATE	Date missing	التاريخ مفقود	তারিখ নে
 inv_pages_on_invoice	Pages printed on invoice	عدد الصفحات المطبوع في الفاتورة	ইনভয়েসে ছাপা পাতার সংখ্যা
 prod_filter_category	Category	الفئة	ক্যাটাগরি
 xl_save_downloads	Save to Downloads	حفظ في التنزيلات	Downloads-এ সেভ
+err_bad_schema	The AI request format is invalid. Please update the app.	صيغة طلب الذكاء الاصطناعي غير صالحة. يرجى تحديث التطبيق.	AI অনুরোধের ফরম্যাট ভুল। অ্যাপ আপডেট করুন।
+inv_retry_ai	Retry AI Analysis	إعادة تحليل الذكاء الاصطناعي	আবার AI বিশ্লেষণ
+inv_retry_hint	The saved invoice pages will be sent again. No need to upload them again.	سيتم إرسال صفحات الفاتورة المحفوظة مرة أخرى. لا حاجة لرفعها من جديد.	সেভ করা ইনভয়েসের পাতাগুলো আবার পাঠানো হবে। আবার আপলোড করতে হবে না।
+inv_retry_running	AI is reading the saved pages…	الذكاء الاصطناعي يقرأ الصفحات المحفوظة…	AI সেভ করা পাতাগুলো পড়ছে…
+inv_retry_ok	AI analysis finished. Please review the rows.	اكتمل التحليل. يرجى مراجعة الأسطر.	বিশ্লেষণ শেষ। সারিগুলো যাচাই করুন।

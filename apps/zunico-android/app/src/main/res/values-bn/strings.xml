@@ -286,4 +286,9 @@
     <string name="inv_pages_on_invoice">ইনভয়েসে ছাপা পাতার সংখ্যা</string>
     <string name="prod_filter_category">ক্যাটাগরি</string>
     <string name="xl_save_downloads">Downloads-এ সেভ</string>
+    <string name="err_bad_schema">AI অনুরোধের ফরম্যাট ভুল। অ্যাপ আপডেট করুন।</string>
+    <string name="inv_retry_ai">আবার AI বিশ্লেষণ</string>
+    <string name="inv_retry_hint">সেভ করা ইনভয়েসের পাতাগুলো আবার পাঠানো হবে। আবার আপলোড করতে হবে না।</string>
+    <string name="inv_retry_running">AI সেভ করা পাতাগুলো পড়ছে…</string>
+    <string name="inv_retry_ok">বিশ্লেষণ শেষ। সারিগুলো যাচাই করুন।</string>
 </resources>

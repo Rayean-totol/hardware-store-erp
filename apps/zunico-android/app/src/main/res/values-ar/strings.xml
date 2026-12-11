@@ -286,4 +286,9 @@
     <string name="inv_pages_on_invoice">عدد الصفحات المطبوع في الفاتورة</string>
     <string name="prod_filter_category">الفئة</string>
     <string name="xl_save_downloads">حفظ في التنزيلات</string>
+    <string name="err_bad_schema">صيغة طلب الذكاء الاصطناعي غير صالحة. يرجى تحديث التطبيق.</string>
+    <string name="inv_retry_ai">إعادة تحليل الذكاء الاصطناعي</string>
+    <string name="inv_retry_hint">سيتم إرسال صفحات الفاتورة المحفوظة مرة أخرى. لا حاجة لرفعها من جديد.</string>
+    <string name="inv_retry_running">الذكاء الاصطناعي يقرأ الصفحات المحفوظة…</string>
+    <string name="inv_retry_ok">اكتمل التحليل. يرجى مراجعة الأسطر.</string>
 </resources>

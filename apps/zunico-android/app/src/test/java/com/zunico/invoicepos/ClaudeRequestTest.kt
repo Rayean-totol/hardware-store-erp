@@ -30,6 +30,11 @@ class ClaudeRequestTest {
         val schema = fmt.getJSONObject("schema")
         assertFalse(schema.getBoolean("additionalProperties"))
         assertTrue(schema.getJSONObject("properties").has("lines"))
+        // The schema as actually serialized into the request: zero union types, valid.
+        assertFalse(schema.toString().contains("anyOf"))
+        val report = com.zunico.invoicepos.ai.SchemaValidator.check(schema)
+        assertTrue(report.problems.toString(), report.ok)
+        assertEquals(0, report.unionCount)
         assertEquals("high", body.getJSONObject("output_config").getString("effort"))
         assertTrue(body.getString("system").contains("supplier_item_ref"))
         // The key travels only as a request header at send time, never inside the body.

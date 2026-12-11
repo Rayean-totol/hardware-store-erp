@@ -89,9 +89,12 @@ class InvoiceViewModel(val repo: Repository, val id: Long) : ViewModel() {
         }
     }
 
-    fun reanalyze() = run {
-        val o = repo.analyze(emptyList(), id)
-        o.error?.let { error.value = it }
+    fun reanalyze(okText: String) {
+        if (busy.value) return
+        run {
+            val o = repo.retryAnalysis(id)
+            if (o.error != null) error.value = o.error else message.value = okText
+        }
     }
 }
 
@@ -114,12 +117,20 @@ fun InvoiceScreen(app: ZunicoApp, id: Long, onBack: () -> Unit, go: (String) -> 
     var viewFile by remember { mutableStateOf<InvoiceFileEntity?>(null) }
     var confirmImported by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
+    val retryOk = stringResource(R.string.inv_retry_ok)
 
     LaunchedEffect(msg) { msg?.let { snackbar.showSnackbar(it); vm.message.value = null } }
 
     AppScaffold(stringResource(R.string.inv_title), onBack, snackbar) { pad ->
         val i = inv ?: return@AppScaffold
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if ((i.status == RecordStatus.FAILED || i.aiRawJson == null) && files.isNotEmpty()) item {
+                SectionCard {
+                    i.errorMessage?.let { Text(stringResource(R.string.inv_error, it), color = MaterialTheme.colorScheme.error) }
+                    Text(stringResource(if (busy) R.string.inv_retry_running else R.string.inv_retry_hint), style = MaterialTheme.typography.bodySmall)
+                    BigButton(stringResource(R.string.inv_retry_ai), { vm.reanalyze(retryOk) }, enabled = !busy)
+                }
+            }
             item {
                 SectionCard(stringResource(R.string.inv_header)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -154,7 +165,7 @@ fun InvoiceScreen(app: ZunicoApp, id: Long, onBack: () -> Unit, go: (String) -> 
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { go(Routes.capture("upload", id)) }) { Text(stringResource(R.string.inv_add_pages)) }
-                        OutlinedButton(onClick = { vm.reanalyze() }, enabled = !busy && files.isNotEmpty()) { Text(stringResource(R.string.inv_reanalyze)) }
+                        OutlinedButton(onClick = { vm.reanalyze(retryOk) }, enabled = !busy && files.isNotEmpty()) { Text(stringResource(R.string.inv_reanalyze)) }
                     }
                 }
             }

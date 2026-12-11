@@ -208,6 +208,28 @@ class RepositoryTest {
         assertNull(inv.aiRawJson)
     }
 
+    @Test fun retryFailedInvoice_reusesRecordAndPages_noDuplicates() = runBlocking {
+        val page = File(ctx.cacheDir, "retry.jpg").apply { writeBytes(byteArrayOf(7, 7, 7)) }
+        val first = repo.analyze(listOf(StoredPage(page, "image/jpeg")))
+        assertEquals(RecordStatus.FAILED, db.invoices().get(first.invoiceId)!!.status)
+        val countBefore = db.invoices().count().first()
+        // Two retries (e.g. double tap): still one record, still one page, original file kept.
+        val r1 = repo.retryAnalysis(first.invoiceId)
+        val r2 = repo.retryAnalysis(first.invoiceId)
+        assertEquals(first.invoiceId, r1.invoiceId); assertEquals(first.invoiceId, r2.invoiceId)
+        assertEquals(countBefore, db.invoices().count().first())
+        assertEquals(1, db.invoices().filesNow(first.invoiceId).size)
+        assertTrue(page.exists())
+        val inv = db.invoices().get(first.invoiceId)!!
+        assertEquals(RecordStatus.FAILED, inv.status)
+        assertTrue(inv.errorMessage!!.startsWith("NO_KEY"))
+        // A successful reading later turns the same record into a Draft with its rows.
+        repo.saveExtraction(first.invoiceId, AiResult(ownerInvoice(), "{}", "test-fixture"), listOf(StoredPage(page, "image/jpeg")))
+        assertEquals(RecordStatus.DRAFT, db.invoices().get(first.invoiceId)!!.status)
+        assertEquals(9, db.invoices().linesNow(first.invoiceId).size)
+        assertEquals(countBefore, db.invoices().count().first())
+    }
+
     @Test fun dataSurvivesReopeningTheDatabase() = runBlocking {
         val id = importInvoice(ownerInvoice())
         repo.createAllUnmatched(id, null)

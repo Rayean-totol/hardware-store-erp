@@ -133,6 +133,7 @@ fun errorMessage(ctx: android.content.Context, e: Throwable): String = when (e) 
         AiException.Kind.TRUNCATED -> ctx.getString(R.string.err_truncated)
         AiException.Kind.BAD_REPLY -> ctx.getString(R.string.err_bad_reply)
         AiException.Kind.SERVER -> ctx.getString(R.string.err_server, e.message ?: "")
+        AiException.Kind.BAD_SCHEMA -> ctx.getString(R.string.err_bad_schema) + "\n" + (e.message ?: "")
     }
     is ValidationException -> {
         val id = ctx.resources.getIdentifier(e.code, "string", ctx.packageName)

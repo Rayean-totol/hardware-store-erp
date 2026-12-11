@@ -77,13 +77,37 @@ class CaptureViewModel(private val repo: Repository) : ViewModel() {
     fun moveUp(i: Int) { if (i > 0) pages.value = pages.value.toMutableList().also { val p = it.removeAt(i); it.add(i - 1, p) } }
     fun rotate(i: Int) { pages.value = pages.value.toMutableList().also { it[i] = it[i].copy(rotation = (it[i].rotation + 90) % 360) } }
 
+    /** Invoice record created by this screen; later taps reuse it instead of making a duplicate. */
+    var savedInvoiceId: Long? = null
+
     fun analyze(existingInvoiceId: Long?) {
         if (busy.value) return
         busy.value = true
         viewModelScope.launch {
             try {
                 val stored = repo.storePages(pages.value)
-                outcome.value = repo.analyze(stored, existingInvoiceId)
+                // Pages are now saved with the invoice; clear them so they are never attached twice.
+                pages.value = emptyList()
+                val o = repo.analyze(stored, existingInvoiceId ?: savedInvoiceId)
+                savedInvoiceId = o.invoiceId
+                outcome.value = o
+            } catch (e: Exception) {
+                error.value = e
+            } finally {
+                busy.value = false
+            }
+        }
+    }
+
+    /** Retry AI with the pages already saved for the failed invoice (no new upload, same record). */
+    fun retry() {
+        val id = savedInvoiceId ?: return
+        if (busy.value) return
+        busy.value = true
+        outcome.value = null
+        viewModelScope.launch {
+            try {
+                outcome.value = repo.retryAnalysis(id)
             } catch (e: Exception) {
                 error.value = e
             } finally {
@@ -194,7 +218,8 @@ fun CaptureScreen(app: ZunicoApp, mode: String, invoiceId: Long, onBack: () -> U
         AlertDialog(
             onDismissRequest = {},
             text = { Text(stringResource(R.string.capture_failed_saved, errorText(failed.error!!))) },
-            confirmButton = { TextButton(onClick = { onDone(failed.invoiceId) }) { Text(stringResource(R.string.open)) } },
+            confirmButton = { TextButton(onClick = { vm.retry() }) { Text(stringResource(R.string.inv_retry_ai)) } },
+            dismissButton = { TextButton(onClick = { onDone(failed.invoiceId) }) { Text(stringResource(R.string.open)) } },
         )
     }
     error?.let { e ->

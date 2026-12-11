@@ -45,6 +45,23 @@ Bengali installation and usage guide: [INSTALL_BN.md](INSTALL_BN.md)
   touches the POS SQL database.
 - Languages: English, Arabic (RTL), Bengali.
 
+## Version 1.1 (AI scanner fix)
+
+- Fixed HTTP 400 "Schema contains 32 parameters with union types, exceeding the maximum
+  limit of 16". The extraction schema now has **zero** union types: every value is a required
+  plain string (`""` = not printed / unreadable), flags are `"yes" | "no" | ""` string enums,
+  all objects have `additionalProperties: false`.
+- `ai/SchemaValidator.kt` checks the schema before every request (no unions, all properties
+  required, closed objects, no unsupported keywords).
+- `ai/AiInvoiceResponse.kt`: separate string-only response model and safe mapping to the
+  domain model. Empty → null; a present but unreadable number → null and flagged for review.
+  Unknown prices/quantities are never turned into 0. Room models are unchanged.
+- Cut-off replies (output limit) with several uploaded files are re-read one file per request
+  and merged (`ai/ExtractionMerge.kt`); invalid/incomplete JSON is retried once, then the
+  invoice is kept as Failed.
+- **Retry AI Analysis** on failed invoices and in the scan failure dialog: reuses the saved
+  pages and the same invoice record (no re-upload, no duplicate record); AI runs are serialized.
+
 ## API key
 
 No key is in the source or APK. Enter a Claude API key in **Settings → AI**. It is

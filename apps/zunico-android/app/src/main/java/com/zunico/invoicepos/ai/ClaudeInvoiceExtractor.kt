@@ -30,7 +30,7 @@ sealed class PageInput {
 }
 
 class AiException(val kind: Kind, message: String, cause: Throwable? = null) : Exception(message, cause) {
-    enum class Kind { NO_KEY, AUTH, RATE_LIMIT, NETWORK, REFUSED, TRUNCATED, BAD_REPLY, SERVER }
+    enum class Kind { NO_KEY, AUTH, RATE_LIMIT, NETWORK, REFUSED, TRUNCATED, BAD_REPLY, SERVER, BAD_SCHEMA }
 }
 
 data class AiResult(val invoice: ExtractedInvoice, val rawJson: String, val model: String)
@@ -47,19 +47,37 @@ class ClaudeInvoiceExtractor(private val apiKey: String, private val model: Stri
         .maxRetries(2)
         .build()
 
+    /**
+     * Reads the invoice. All pages go in one request. If the reply is cut off (output limit)
+     * and there are several uploaded files, each file is read in its own smaller request and
+     * the results are merged. An unreadable (invalid JSON) reply is retried once.
+     */
     fun extract(pages: List<PageInput>): AiResult {
         if (apiKey.isBlank()) throw AiException(AiException.Kind.NO_KEY, "No API key set")
-        val params = buildParams(pages)
-        return send(params)
+        SchemaValidator.requireValid(ExtractionSchema.schema)
+        return try {
+            sendWithRetry(buildParams(pages))
+        } catch (e: AiException) {
+            if (e.kind != AiException.Kind.TRUNCATED || pages.size < 2) throw e
+            val parts = pages.mapIndexed { i, p -> i to sendWithRetry(buildParams(listOf(p), firstPage = i + 1, totalUploaded = pages.size)) }
+            ExtractionMerge.merge(parts)
+        }
+    }
+
+    private fun sendWithRetry(params: MessageCreateParams): AiResult = try {
+        send(params)
+    } catch (e: AiException) {
+        if (e.kind != AiException.Kind.BAD_REPLY) throw e
+        send(params)
     }
 
     /** Builds the Messages request: pages in order, strict JSON schema output, high effort. */
-    fun buildParams(pages: List<PageInput>): MessageCreateParams {
+    fun buildParams(pages: List<PageInput>, firstPage: Int = 1, totalUploaded: Int = pages.size): MessageCreateParams {
         require(pages.isNotEmpty()) { "No pages" }
 
         val blocks = mutableListOf<BetaContentBlockParam>()
         pages.forEachIndexed { i, p ->
-            blocks += BetaContentBlockParam.ofText("Page ${i + 1} of ${pages.size} uploaded:")
+            blocks += BetaContentBlockParam.ofText("Page ${firstPage + i} of $totalUploaded uploaded:")
             when (p) {
                 is PageInput.Image -> blocks += BetaContentBlockParam.ofImage(
                     BetaImageBlockParam.builder().source(
@@ -76,7 +94,11 @@ class ClaudeInvoiceExtractor(private val apiKey: String, private val model: Stri
                 )
             }
         }
-        blocks += BetaContentBlockParam.ofText(ExtractionSchema.USER_PROMPT)
+        blocks += BetaContentBlockParam.ofText(
+            if (pages.size == totalUploaded) ExtractionSchema.USER_PROMPT
+            else "Extract only this page (page $firstPage of $totalUploaded uploaded pages of one invoice) into the JSON schema. " +
+                "Set source_page to $firstPage for every row. Fill header and totals only if printed on this page.",
+        )
 
         val schemaBuilder = BetaJsonOutputFormat.Schema.builder()
         val plain = ExtractionSchema.toPlain(ExtractionSchema.schema) as Map<*, *>
@@ -110,7 +132,8 @@ class ClaudeInvoiceExtractor(private val apiKey: String, private val model: Stri
         } catch (e: RateLimitException) {
             throw AiException(AiException.Kind.RATE_LIMIT, "Rate limited, try again shortly", e)
         } catch (e: BadRequestException) {
-            throw AiException(AiException.Kind.SERVER, "Request rejected: ${e.message}", e)
+            // The server's message (no request data, no key) is kept so the cause can be seen.
+            throw AiException(AiException.Kind.SERVER, "Request rejected (400): ${e.message}", e)
         } catch (e: AnthropicServiceException) {
             throw AiException(AiException.Kind.SERVER, "AI service error ${e.statusCode()}: ${e.message}", e)
         } catch (e: AnthropicIoException) {
@@ -119,9 +142,10 @@ class ClaudeInvoiceExtractor(private val apiKey: String, private val model: Stri
 
         val stop = message.stopReason().orElse(null)
         if (stop == BetaStopReason.REFUSAL) throw AiException(AiException.Kind.REFUSED, "The AI declined to read this document")
-        if (stop == BetaStopReason.MAX_TOKENS) throw AiException(AiException.Kind.TRUNCATED, "Invoice too long for one request; upload fewer pages at a time")
+        if (stop == BetaStopReason.MAX_TOKENS) throw AiException(AiException.Kind.TRUNCATED, "AI reply was cut off (output limit)")
 
         val text = message.content().mapNotNull { it.text().orElse(null)?.text() }.joinToString("")
+        if (text.isBlank()) throw AiException(AiException.Kind.BAD_REPLY, "AI reply was empty")
         val parsed = try {
             ExtractionSchema.parse(text)
         } catch (e: Exception) {

@@ -286,4 +286,9 @@
     <string name="inv_pages_on_invoice">Pages printed on invoice</string>
     <string name="prod_filter_category">Category</string>
     <string name="xl_save_downloads">Save to Downloads</string>
+    <string name="err_bad_schema">The AI request format is invalid. Please update the app.</string>
+    <string name="inv_retry_ai">Retry AI Analysis</string>
+    <string name="inv_retry_hint">The saved invoice pages will be sent again. No need to upload them again.</string>
+    <string name="inv_retry_running">AI is reading the saved pages…</string>
+    <string name="inv_retry_ok">AI analysis finished. Please review the rows.</string>
 </resources>
